@@ -1,0 +1,84 @@
+package software.ulpgc.chess.application;
+
+import software.ulpgc.chess.application.port.in.ChessRooms;
+import software.ulpgc.chess.application.port.out.RoomStore;
+import software.ulpgc.chess.domain.*;
+import software.ulpgc.chess.domain.board.Color;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+import static software.ulpgc.chess.application.RoomException.Reason.*;
+
+public final class RoomService implements ChessRooms {
+    private final RoomStore store;
+    private final ChessRules rules;
+    private final Clock clock;
+
+    public RoomService(RoomStore store, ChessRules rules, Clock clock) {
+        this.store = store;
+        this.rules = rules;
+        this.clock = clock;
+    }
+
+    @Override
+    public synchronized Seat create(String name) {
+        Player player = Player.register(name);
+        String code;
+        do {
+            code = UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        } while (store.find(code).isPresent());
+        Room room = new Room(code, player, null, clock.instant(), List.of());
+        store.save(room);
+        return new Seat(player.session(), Color.White, view(room));
+    }
+
+    @Override
+    public synchronized Seat join(String code, String name) {
+        Room room = load(code);
+        if (room.black() != null) {
+            throw new RoomException(CONFLICT, "La sala ya tiene dos jugadores. Puedes verla como espectador.");
+        }
+        Player opponent = Player.register(name);
+        Room updated = room.withOpponent(opponent);
+        store.save(updated);
+        return new Seat(opponent.session(), Color.Black, view(updated));
+    }
+
+    @Override
+    public synchronized View read(String code) {
+        return view(load(code));
+    }
+
+    @Override
+    public synchronized View play(String code, UUID session, int expectedPly, Move move) {
+        Room room = load(code);
+        Color side = room.sideOf(session);
+        if (side == null) throw new RoomException(FORBIDDEN, "Se necesita una sesión de jugador de esta sala.");
+        if (room.history().size() != expectedPly) {
+            throw new RoomException(CONFLICT, "La partida cambió. Actualiza el tablero e inténtalo de nuevo.");
+        }
+        GameStatus status = view(room).status();
+        if (status == GameStatus.WAITING) throw new RoomException(CONFLICT, "Falta el segundo jugador.");
+        if (status == GameStatus.CHECKMATE || status == GameStatus.STALEMATE) {
+            throw new RoomException(CONFLICT, "La partida ya terminó.");
+        }
+        if (room.turn() != side) throw new RoomException(CONFLICT, "Es el turno de tu rival.");
+
+        Room updated = room.record(move, rules.play(room.board(), side, move), clock.instant());
+        store.save(updated);
+        return view(updated);
+    }
+
+    private Room load(String code) {
+        if (!Room.validCode(code)) throw new IllegalArgumentException("Código de sala inválido.");
+        return store.find(code).orElseThrow(() -> new RoomException(NOT_FOUND, "La sala no existe."));
+    }
+
+    private View view(Room room) {
+        GameStatus status = room.black() == null ? GameStatus.WAITING : rules.status(room.board(), room.turn());
+        return new View(room, status);
+    }
+}

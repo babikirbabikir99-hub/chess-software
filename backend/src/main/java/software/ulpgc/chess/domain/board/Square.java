@@ -3,7 +3,8 @@ package software.ulpgc.chess.domain.board;
 public record Square(File file, Rank rank) {
 
 	public static Square of(String value) {
-		File file = File.of(value.charAt(0));
+		if (value == null || !value.matches("[a-h][1-8]")) throw new IllegalArgumentException("Casilla inválida.");
+        File file = File.of(value.charAt(0));
 		Rank rank = Rank.of(value.charAt(1));
 		return new Square(file, rank);
 	}
