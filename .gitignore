@@ -1,0 +1,14 @@
+target/
+out/
+build/
+bin/
+.idea/
+*.iml
+*.class
+*.jar
+*.war
+*.zip
+*.exe
+data/
+*.tmp
+.env
