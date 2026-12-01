@@ -1,5 +1,7 @@
 target/
-out/
+/out/
+/backend/out/
+/frontend/out/
 build/
 bin/
 .idea/
