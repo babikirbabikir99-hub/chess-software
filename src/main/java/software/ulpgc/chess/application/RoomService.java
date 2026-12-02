@@ -3,6 +3,7 @@ package software.ulpgc.chess.application;
 import software.ulpgc.chess.domain.model.GameStatus;
 import software.ulpgc.chess.domain.model.Move;
 import software.ulpgc.chess.domain.model.Player;
+import software.ulpgc.chess.domain.model.Position;
 import software.ulpgc.chess.domain.model.Room;
 import software.ulpgc.chess.domain.model.board.Color;
 import software.ulpgc.chess.domain.rules.ChessRules;
@@ -59,21 +60,27 @@ public final class RoomService implements ChessRooms {
     @Override
     public synchronized View play(String code, UUID session, int expectedPly, Move move) {
         Room room = load(code);
+        checkPlayerCanMove(room, session, expectedPly);
+
+        Position nextPosition = rules.play(room.position(), move);
+        Room updated = room.record(move, nextPosition, clock.instant());
+        store.save(updated);
+        return view(updated);
+    }
+
+    // Estas comprobaciones pertenecen a la sala. Las reglas del tablero se aplican después.
+    private void checkPlayerCanMove(Room room, UUID session, int expectedPly) {
         Color side = room.sideOf(session);
         if (side == null) throw new RoomException(FORBIDDEN, "Se necesita una sesión de jugador de esta sala.");
         if (room.history().size() != expectedPly) {
             throw new RoomException(CONFLICT, "La partida cambió. Actualiza el tablero e inténtalo de nuevo.");
         }
-        GameStatus status = view(room).status();
+        GameStatus status = rules.status(room);
         if (status == GameStatus.WAITING) throw new RoomException(CONFLICT, "Falta el segundo jugador.");
         if (status.finished()) {
             throw new RoomException(CONFLICT, "La partida ya terminó.");
         }
         if (room.turn() != side) throw new RoomException(CONFLICT, "Es el turno de tu rival.");
-
-        Room updated = room.record(move, rules.play(room.position(), move), clock.instant());
-        store.save(updated);
-        return view(updated);
     }
 
     private Room load(String code) {

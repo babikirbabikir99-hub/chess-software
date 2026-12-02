@@ -89,7 +89,7 @@ src/test/java/            Comprobaciones de casos de uso y reglas
 
 ### Backend
 
-- `src/main/java/software/ulpgc/chess/domain` divide el modelo y el historial de las reglas. `ChessRules` valida jugadas y `DrawRules` detecta material insuficiente y repeticiones. `Position` conserva el turno, el derecho a enrocar, la casilla de captura al paso y el contador de medias jugadas.
+- `src/main/java/software/ulpgc/chess/domain` divide el modelo y el historial de las reglas. `ChessRules` presenta las operaciones del dominio. `MoveLegality` comprueba la legalidad, `PositionTransition` construye la posición resultante y `DrawRules` detecta material insuficiente y repeticiones. `Position` conserva el turno, el derecho a enrocar, la casilla de captura al paso y el contador de medias jugadas.
 - `ports/in/ChessRooms` declara crear, unir, consultar y jugar. `application/RoomService` coordina esos casos con el reloj, las reglas y el puerto `ports/out/RoomStore`.
 - `adapters/http/RoomHttpHandler` traduce peticiones y respuestas HTTP. `adapters/persistence/TextRoomStore` guarda y recupera salas. `bootstrap/BackendMain` conecta las implementaciones.
 - La validación de ajedrez y el protocolo HTTP tienen responsabilidades distintas. El servicio depende del contrato pequeño `RoomStore`. Se puede sustituir el almacenamiento por otro adaptador que preserve ese contrato, como `MemoryStore` en la prueba.
@@ -183,7 +183,39 @@ La verificación de navegador abrió dos sesiones independientes, creó una sala
 
 [Selector de promoción](docs/capturas/promocion.png) · [Tablero en móvil](docs/capturas/movil.png)
 
-## Apuntes de la asignatura y defensa
+## Guion para la exposición
+
+**En una frase.** Ajedrez Studio permite jugar en dos navegadores y guardar las jugadas. El navegador presenta el tablero, el servidor decide qué movimientos son legales y el adaptador de persistencia guarda el historial.
+
+### Qué enseñar en tres minutos
+
+1. **Arranque.** Ejecuta `StudioMain`, abre [el tablero local](http://localhost:5180) y crea una sala. Abre otra sesión de navegador y únete con el código. Muestra los dos jugadores.
+2. **Una jugada.** Mueve el peón blanco de `e2` a `e4` y enseña cómo aparece en ambos tableros. Abre `RoomService.play` para explicar qué ocurre en el servidor.
+3. **Historial.** Selecciona una jugada anterior y vuelve a **En directo**. Enseña dónde se guarda la partida en `data` sin exponer los UUID de sesión. Puedes reiniciar el servidor y volver a abrir la sala para demostrar la persistencia.
+
+### Qué pasa cuando mueves el peón
+
+| Paso | Archivo o clase | Qué explicar |
+| --- | --- | --- |
+| 1. Selección | `dom-view.js` y `room-session.js` | La vista convierte los clics en casillas. El caso de uso del navegador pide registrar la jugada a través de su puerto `RoomGateway`. |
+| 2. Petición HTTP | `http-rooms.js` y `RoomHttpHandler` | Un adaptador envía origen, destino y número de jugadas. El otro interpreta la petición y llama al puerto de entrada `ChessRooms`. |
+| 3. Sala | `RoomService.play` | Carga la sala, comprueba quién juega, su turno y si la posición sigue siendo la esperada. |
+| 4. Ajedrez | `ChessRules` | `MoveLegality` comprueba que el peón pueda avanzar y que su rey quede a salvo. `PositionTransition` crea el tablero nuevo y cambia el turno. |
+| 5. Guardado | `RoomStore` y `TextRoomStore` | El caso de uso guarda la jugada a través del puerto de salida. El adaptador escribe el archivo y el segundo navegador recibe el historial en su siguiente consulta. |
+
+En la arquitectura hexagonal, **el dominio y los casos de uso quedan en el centro**. En el código, `RoomHttpHandler` depende de `ChessRooms` y `RoomService` depende de `RoomStore`. `BackendMain` elige el adaptador concreto y conecta las piezas al arrancar. Para enseñar esa dirección, abre el constructor de `RoomService` y busca el tipo de su primer parámetro.
+
+### Cómo se ve SOLID en el código
+
+| Principio | Ejemplo que puedes señalar |
+| --- | --- |
+| **S · Responsabilidad única** | Los cambios del protocolo HTTP van en `RoomHttpHandler`. Los cambios sobre qué jugadas son legales van en el dominio. El guardado en texto se concentra en `TextRoomStore`. |
+| **O · Abierto a extensión** | Puedes añadir otro almacenamiento implementando `RoomStore` y conectarlo en `BackendMain`. Los casos de uso se conservan. |
+| **L · Sustitución de Liskov** | `RoomServiceCheck` sustituye `TextRoomStore` por `MemoryStore`. Ambos deben permitir buscar una sala por código y recuperar lo que se guardó. |
+| **I · Segregación de interfaces** | `RoomStore` expone solo `find` y `save`. En el navegador, `RoomGateway` expone las operaciones de sala y `SeatStore` las de sesión local. |
+| **D · Inversión de dependencias** | `RoomService` recibe un `RoomStore` en su constructor. El puerto pertenece al núcleo de la aplicación y el adaptador concreto lo implementa. |
+
+## Apuntes de la asignatura
 
 | Material | Dónde se aplica |
 | --- | --- |
@@ -195,7 +227,5 @@ La verificación de navegador abrió dos sesiones independientes, creó una sala
 | Patrones de comportamiento | El caso de uso del frontend comunica cambios a la vista mediante una función observadora. |
 | Clases internas | `Position.Castling` y `Move.Promotion` se declaran como tipos anidados del concepto que describen. |
 | Gestión de la memoria en Java | Los tableros son inmutables y las listas se copian al crear una nueva sala lógica. Los recursos HTTP se gestionan con `try` con recursos. El historial crece con las jugadas. |
-| Streams | `Room.positions()` recorre las posiciones y `ChessRules` filtra las posiciones equivalentes para detectar repeticiones. |
+| Streams | `Room.positions()` recorre las posiciones y `DrawRules` filtra las posiciones equivalentes para detectar repeticiones. |
 | Proyecto de ajedrez, guía general y Leyes-2017 | Salas, persistencia, contrato, pruebas, capturas y alcance de reglas se explican en las secciones anteriores. |
-
-Para la defensa, abre dos sesiones, crea una sala y recorre una jugada desde `DomView` hasta `RoomSession`, `HttpRooms`, `RoomHttpHandler`, `RoomService` y `ChessRules`. Enseña dónde se guarda la posición mediante `RoomStore` y cómo el otro navegador la recibe al consultar. Termina seleccionando una jugada antigua y volviendo a **En directo**.

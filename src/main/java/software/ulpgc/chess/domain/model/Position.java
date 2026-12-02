@@ -4,6 +4,7 @@ import software.ulpgc.chess.domain.model.board.Color;
 import software.ulpgc.chess.domain.model.board.Square;
 
 import java.util.EnumSet;
+import java.util.Optional;
 import java.util.Set;
 
 public record Position(Board board, Color turn, Set<Castling> castling,
@@ -15,6 +16,12 @@ public record Position(Board board, Color turn, Set<Castling> castling,
     public static Position initial() {
         return new Position(Board.startingPosition(), Color.White,
                 EnumSet.allOf(Castling.class), null, 0);
+    }
+
+    public Optional<Castling> castlingTo(Square destination) {
+        return castling.stream()
+                .filter(right -> right.color() == turn && right.kingDestination().equals(destination))
+                .findFirst();
     }
 
     public enum Castling {
