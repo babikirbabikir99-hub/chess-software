@@ -14,8 +14,8 @@ function decode(text) {
                 [room.initial] = fields;
                 break;
             case "MOVE": {
-                const [from, to, at, board] = fields;
-                room.moves.push({ from, to, at, board });
+                const [from, to, at, board, promotion] = fields;
+                room.moves.push({ from, to, at, board, promotion });
                 break;
             }
             case "":
@@ -48,8 +48,10 @@ export class HttpRooms {
         return result.room;
     }
 
-    async play(code, token, ply, from, to) {
-        const result = await this.#request("/" + encodeURIComponent(code) + "/moves", { ply, from, to }, token);
+    async play(code, token, ply, from, to, promotion) {
+        const fields = { ply, from, to };
+        if (promotion) fields.promotion = promotion;
+        const result = await this.#request("/" + encodeURIComponent(code) + "/moves", fields, token);
         return result.room;
     }
 

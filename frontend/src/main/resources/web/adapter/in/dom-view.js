@@ -23,6 +23,9 @@ function gameStatus(room, color) {
         return "Jaque mate. Ganan las " + team(room.turn === "White" ? "Black" : "White").toLowerCase() + ".";
     }
     if (room.status === "STALEMATE") return "Tablas por ahogado.";
+    if (room.status === "DRAW_MATERIAL") return "Tablas por material insuficiente.";
+    if (room.status === "DRAW_REPETITION") return "Tablas por repetición quíntuple.";
+    if (room.status === "DRAW_75_MOVES") return "Tablas por la regla de los 75 movimientos.";
     const turn = color === room.turn ? "Tu turno" : "Turno de " + team(room.turn).toLowerCase();
     return room.status === "CHECK" ? turn + " · Jaque" : turn;
 }
@@ -59,6 +62,8 @@ export class DomView {
         nodes.next.addEventListener("click", () => app.replay(app.state.ply + 1));
         nodes.live.addEventListener("click", () => app.live());
         nodes.board.addEventListener("keydown", event => this.#navigate(event));
+        const dialog = nodes["promotion-dialog"];
+        dialog.addEventListener("close", () => app.promote(dialog.returnValue));
     }
 
     render(state) {
@@ -86,12 +91,23 @@ export class DomView {
         this.#player(nodes["bottom-player"], flipped ? "Black" : "White", state);
         this.#board(state, flipped);
         this.#history(state);
+        const dialog = nodes["promotion-dialog"];
+        if (state.promotion && !dialog.open) {
+            dialog.returnValue = "";
+            dialog.showModal();
+        } else if (!state.promotion && dialog.open) {
+            dialog.close();
+        }
     }
 
     #player(node, color, state) {
         const name = color === "White" ? state.room?.white : state.room?.black;
         const yours = color === state.color;
-        const details = yours ? "Tú · " + team(color) : team(color);
+        const turn = !state.replaying && state.room?.turn === color
+            && ["PLAYING", "CHECK"].includes(state.room.status);
+        node.classList.toggle("turn", turn);
+        const identity = yours ? "Tú · " + team(color) : team(color);
+        const details = turn ? identity + " · Turno" : identity;
         node.replaceChildren(element("span", "disc " + color),
             element("span", "player-name", name || "Sin jugador"), element("span", "player-detail", details));
     }
@@ -163,7 +179,8 @@ export class DomView {
             const entries = moves.map((move, index) => {
                 const item = element("li");
                 const side = team(index % 2 === 0 ? "White" : "Black");
-                const button = element("button", "", move.from + " → " + move.to + " · " + side);
+                const promotion = move.promotion ? " = " + pieces[move.promotion.toLowerCase()][1] : "";
+                const button = element("button", "", move.from + " → " + move.to + promotion + " · " + side);
                 button.type = "button";
                 button.title = new Date(move.at).toLocaleString("es");
                 button.addEventListener("click", () => this.#app.replay(index + 1));

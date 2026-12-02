@@ -5,7 +5,7 @@ import { boardAt, colorOf } from "../domain/board.js";
  * @property {(name: string) => Promise<object>} create
  * @property {(code: string, name: string) => Promise<object>} join
  * @property {(code: string) => Promise<object>} read
- * @property {(code: string, token: string, ply: number, from: string, to: string) => Promise<object>} play
+ * @property {(code: string, token: string, ply: number, from: string, to: string, promotion?: string) => Promise<object>} play
  *
  * @typedef {object} SeatStore
  * @property {(code: string) => object | null} get
@@ -21,6 +21,7 @@ export class RoomSession {
     #seat = null;
     #selected = null;
     #replay = null;
+    #promotion = null;
     #busy = false;
     #online = true;
     #error = "";
@@ -40,9 +41,9 @@ export class RoomSession {
             room, color: this.#seat?.color ?? null,
             board: boardAt(room, ply), ply,
             replaying: this.#replay !== null, selected: this.#selected,
-            busy: this.#busy, online: this.#online, error: this.#error,
+            busy: this.#busy, promotion: this.#promotion, online: this.#online, error: this.#error,
             canPlay: Boolean(playable && room.turn === this.#seat?.color
-                && this.#replay === null && this.#online && !this.#busy),
+                && this.#replay === null && this.#online && !this.#busy && !this.#promotion),
         };
     }
 
@@ -61,6 +62,7 @@ export class RoomSession {
             this.#room = access.room;
             this.#online = true;
             this.#replay = null;
+            this.#promotion = null;
             this.#selected = null;
         } catch (error) {
             this.#fail(error);
@@ -82,6 +84,7 @@ export class RoomSession {
             this.#online = true;
             if (room.moves.length !== previous.moves.length || room.status !== previous.status || reconnected) {
                 this.#room = room;
+                this.#promotion = null;
                 this.#selected = null;
                 this.#emit();
             }
@@ -103,11 +106,32 @@ export class RoomSession {
             return;
         }
         if (!this.#selected) return;
+        const from = this.#selected;
+        const fromIndex = (8 - Number(from[1])) * 8 + "abcdefgh".indexOf(from[0]);
+        if (this.state.board[fromIndex].toLowerCase() === "p" && /^[a-h][18]$/.test(square)) {
+            this.#promotion = { from, to: square };
+            this.#emit();
+            return;
+        }
+        await this.#play(from, square);
+    }
 
+    async promote(piece) {
+        const pending = this.#promotion;
+        if (!pending) return;
+        this.#promotion = null;
+        if (!piece) {
+            this.#emit();
+            return;
+        }
+        await this.#play(pending.from, pending.to, piece);
+    }
+
+    async #play(from, to, promotion) {
         try {
             this.#start();
             this.#room = await this.#gateway.play(this.#room.code, this.#seat.token,
-                this.#room.moves.length, this.#selected, square);
+                this.#room.moves.length, from, to, promotion);
             this.#selected = null;
         } catch (error) {
             this.#fail(error);
@@ -118,7 +142,7 @@ export class RoomSession {
     }
 
     replay(ply) {
-        if (!this.#room || this.#busy || ply < 0 || ply > this.#room.moves.length) return;
+        if (!this.#room || this.#busy || this.#promotion || ply < 0 || ply > this.#room.moves.length) return;
         this.#replay = ply;
         this.#selected = null;
         this.#emit();

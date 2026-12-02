@@ -5,6 +5,7 @@
     <artifactId>chess-software</artifactId>
     <version>1.0.0</version>
     <packaging>pom</packaging>
+    <name>Ajedrez Studio</name>
     <modules>
         <module>backend</module>
         <module>frontend</module>
