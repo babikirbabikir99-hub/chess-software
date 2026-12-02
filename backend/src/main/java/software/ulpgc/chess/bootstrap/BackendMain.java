@@ -14,6 +14,10 @@ import java.util.concurrent.Executors;
 
 public final class BackendMain {
     public static void main(String[] args) throws IOException {
+        start();
+    }
+
+    public static HttpServer start() throws IOException {
         var config = System.getenv();
         String host = config.getOrDefault("CHESS_BACKEND_HOST", "127.0.0.1");
         int port = Integer.parseInt(config.getOrDefault("CHESS_BACKEND_PORT", "8090"));
@@ -26,5 +30,6 @@ public final class BackendMain {
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.start();
         System.out.printf("Backend en http://%s:%d · partidas en %s%n", host, server.getAddress().getPort(), directory);
+        return server;
     }
 }

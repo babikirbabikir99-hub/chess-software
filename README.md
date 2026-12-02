@@ -5,13 +5,21 @@ Edición independiente de `chess-software` para Ingeniería de Software II, con 
 ## Ejecutar en IntelliJ IDEA
 
 1. Abre el `pom.xml` de la raíz como proyecto Maven y selecciona un JDK 21 o posterior en **Project Structure → Project SDK**.
-2. Ejecuta `software.ulpgc.chess.bootstrap.BackendMain` del módulo `backend`. Usa la raíz del proyecto como directorio de trabajo.
-3. Ejecuta `software.ulpgc.chess.web.FrontendMain` del módulo `frontend`.
-4. Abre `http://localhost:5180`. La interfaz usa el origen `localhost` para coincidir con la configuración del backend.
+2. Ejecuta `software.ulpgc.chess.launcher.StudioMain` del módulo `launcher`. Usa la raíz del proyecto como directorio de trabajo. Este punto de entrada arranca ambos servidores.
+3. Abre `http://localhost:5180`. La interfaz usa el origen `localhost` para coincidir con la configuración del backend. El botón **Stop** de IntelliJ detiene ambos servidores.
+
+Puedes ejecutar `BackendMain` y `FrontendMain` por separado para depurar cada aplicación.
 
 ### Ejecutar desde una terminal
 
-Desde la raíz, compila con Maven. Ejecuta cada comando `java` en su propia terminal.
+Desde la raíz, compila con Maven y arranca los dos servidores con el lanzador. En macOS o Linux, cambia los separadores `;` del classpath por `:`.
+
+```powershell
+mvn clean package
+java -cp "launcher/target/chess-launcher-1.0.0.jar;backend/target/chess-backend-1.0.0.jar;frontend/target/chess-frontend-1.0.0.jar" software.ulpgc.chess.launcher.StudioMain
+```
+
+Para ejecutarlos por separado, usa una terminal para cada comando `java`.
 
 ```sh
 mvn clean package

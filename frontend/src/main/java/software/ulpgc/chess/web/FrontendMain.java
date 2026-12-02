@@ -15,6 +15,10 @@ public final class FrontendMain {
             "html", "text/html", "css", "text/css", "js", "text/javascript");
 
     public static void main(String[] args) throws IOException {
+        start();
+    }
+
+    public static HttpServer start() throws IOException {
         var config = System.getenv();
         String host = config.getOrDefault("CHESS_FRONTEND_HOST", "127.0.0.1");
         int port = Integer.parseInt(config.getOrDefault("CHESS_FRONTEND_PORT", "5180"));
@@ -30,6 +34,7 @@ public final class FrontendMain {
         String browserHost = host.equals("127.0.0.1") ? "localhost" : host;
         System.out.printf("Tablero en http://%s:%d%nAPI configurada en %s%n",
                 browserHost, server.getAddress().getPort(), backend);
+        return server;
     }
 
     private static void serve(HttpExchange exchange, String backendUrl) throws IOException {
