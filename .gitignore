@@ -14,3 +14,4 @@ bin/
 data/
 *.tmp
 .env
+*.log

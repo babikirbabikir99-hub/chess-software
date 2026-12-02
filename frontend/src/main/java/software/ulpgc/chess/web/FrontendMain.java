@@ -17,8 +17,8 @@ public final class FrontendMain {
     public static void main(String[] args) throws IOException {
         var config = System.getenv();
         String host = config.getOrDefault("CHESS_FRONTEND_HOST", "127.0.0.1");
-        int port = Integer.parseInt(config.getOrDefault("CHESS_FRONTEND_PORT", "5173"));
-        URI backend = URI.create(config.getOrDefault("CHESS_API_URL", "http://localhost:8080"));
+        int port = Integer.parseInt(config.getOrDefault("CHESS_FRONTEND_PORT", "5180"));
+        URI backend = URI.create(config.getOrDefault("CHESS_API_URL", "http://localhost:8090"));
         if (!"http".equals(backend.getScheme()) && !"https".equals(backend.getScheme())) {
             throw new IllegalArgumentException("CHESS_API_URL debe ser una URL HTTP o HTTPS.");
         }
@@ -27,7 +27,9 @@ public final class FrontendMain {
         server.createContext("/", exchange -> serve(exchange, backend.toASCIIString()));
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.start();
-        System.out.printf("Frontend en el puerto %d · API %s%n", server.getAddress().getPort(), backend);
+        String browserHost = host.equals("127.0.0.1") ? "localhost" : host;
+        System.out.printf("Tablero en http://%s:%d%nAPI configurada en %s%n",
+                browserHost, server.getAddress().getPort(), backend);
     }
 
     private static void serve(HttpExchange exchange, String backendUrl) throws IOException {

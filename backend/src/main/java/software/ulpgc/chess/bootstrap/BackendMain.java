@@ -16,8 +16,8 @@ public final class BackendMain {
     public static void main(String[] args) throws IOException {
         var config = System.getenv();
         String host = config.getOrDefault("CHESS_BACKEND_HOST", "127.0.0.1");
-        int port = Integer.parseInt(config.getOrDefault("CHESS_BACKEND_PORT", "8080"));
-        String origin = config.getOrDefault("CHESS_FRONTEND_ORIGIN", "http://localhost:5173");
+        int port = Integer.parseInt(config.getOrDefault("CHESS_BACKEND_PORT", "8090"));
+        String origin = config.getOrDefault("CHESS_FRONTEND_ORIGIN", "http://localhost:5180");
         Path directory = Path.of(config.getOrDefault("CHESS_DATA_DIR", "data"));
 
         var service = new RoomService(new TextRoomStore(directory), new ChessRules(), Clock.systemUTC());
