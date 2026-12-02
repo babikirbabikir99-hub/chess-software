@@ -62,12 +62,12 @@ public final class RoomService implements ChessRooms {
         }
         GameStatus status = view(room).status();
         if (status == GameStatus.WAITING) throw new RoomException(CONFLICT, "Falta el segundo jugador.");
-        if (status == GameStatus.CHECKMATE || status == GameStatus.STALEMATE) {
+        if (status.finished()) {
             throw new RoomException(CONFLICT, "La partida ya terminó.");
         }
         if (room.turn() != side) throw new RoomException(CONFLICT, "Es el turno de tu rival.");
 
-        Room updated = room.record(move, rules.play(room.board(), side, move), clock.instant());
+        Room updated = room.record(move, rules.play(room.position(), move), clock.instant());
         store.save(updated);
         return view(updated);
     }
@@ -78,7 +78,7 @@ public final class RoomService implements ChessRooms {
     }
 
     private View view(Room room) {
-        GameStatus status = room.black() == null ? GameStatus.WAITING : rules.status(room.board(), room.turn());
+        GameStatus status = rules.status(room);
         return new View(room, status);
     }
 }

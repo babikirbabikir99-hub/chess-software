@@ -63,11 +63,11 @@ public final class RoomServiceCheck {
                 Square.of("e8"), Piece.BlackRook,
                 Square.of("a8"), Piece.BlackKing
         ));
-        expect(IllegalArgumentException.class, () -> rules.play(board, Color.White, Move.parse("e2", "f2")));
+        expect(IllegalArgumentException.class, () -> rules.play(position(board, Color.White), Move.parse("e2", "f2")));
         expect(IllegalArgumentException.class, () -> Move.parse("e22", "e4"));
-        expect(IllegalArgumentException.class, () -> rules.play(Board.startingPosition(), Color.White, Move.parse("a1", "a3")));
-        expect(IllegalArgumentException.class, () -> rules.play(Board.startingPosition(), Color.White, Move.parse("e2", "f3")));
-        Board captured = rules.play(board, Color.White, Move.parse("e2", "e8"));
+        expect(IllegalArgumentException.class, () -> rules.play(Position.initial(), Move.parse("a1", "a3")));
+        expect(IllegalArgumentException.class, () -> rules.play(Position.initial(), Move.parse("e2", "f3")));
+        Board captured = rules.play(position(board, Color.White), Move.parse("e2", "e8")).board();
         check(captured.pieceAt(Square.of("e8")).orElseThrow() == Piece.WhiteRook, "La captura debe reemplazar la pieza.");
     }
 
@@ -76,13 +76,17 @@ public final class RoomServiceCheck {
         Board promotion = new Board(Map.of(
                 Square.of("a7"), Piece.WhitePawn, Square.of("h1"), Piece.WhiteKing, Square.of("h8"), Piece.BlackKing
         ));
-        Board promoted = rules.play(promotion, Color.White, Move.parse("a7", "a8"));
+        Board promoted = rules.play(position(promotion, Color.White), Move.parse("a7", "a8")).board();
         check(promoted.pieceAt(Square.of("a8")).orElseThrow() == Piece.WhiteQueen, "El peón se corona a dama.");
 
         Board stalemate = new Board(Map.of(
                 Square.of("h8"), Piece.BlackKing, Square.of("f7"), Piece.WhiteQueen, Square.of("g6"), Piece.WhiteKing
         ));
-        check(rules.status(stalemate, Color.Black) == GameStatus.STALEMATE, "Se debe detectar el ahogado.");
+        check(rules.status(position(stalemate, Color.Black)) == GameStatus.STALEMATE, "Se debe detectar el ahogado.");
+    }
+
+    private static Position position(Board board, Color turn) {
+        return new Position(board, turn, java.util.Set.of(), null, 0);
     }
 
     private static void check(boolean condition, String reason) {

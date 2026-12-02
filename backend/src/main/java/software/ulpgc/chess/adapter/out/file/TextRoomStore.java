@@ -65,7 +65,8 @@ public final class TextRoomStore implements RoomStore {
         if (room.black() != null) lines.add(playerLine("BLACK", room.black()));
         for (PlayedMove played : room.history()) {
             Move move = played.move();
-            lines.add(String.join("\t", "MOVE", move.from().value(), move.to().value(), played.at().toString()));
+            String row = String.join("\t", "MOVE", move.from().value(), move.to().value(), played.at().toString());
+            lines.add(move.promotion() == null ? row : row + "\t" + move.promotion().name());
         }
         return lines;
     }
@@ -82,12 +83,15 @@ public final class TextRoomStore implements RoomStore {
         }
 
         List<PlayedMove> history = new ArrayList<>();
-        Board board = Room.INITIAL_BOARD;
+        Position position = Room.INITIAL_POSITION;
         for (int i = firstMove; i < lines.size(); i++) {
-            String[] row = fields(lines.get(i), "MOVE", 4);
-            Move move = Move.parse(row[1], row[2]);
-            board = ChessRules.apply(board, move);
-            history.add(new PlayedMove(move, Instant.parse(row[3]), board));
+            String[] row = lines.get(i).split("\t", -1);
+            if ((row.length != 4 && row.length != 5) || !row[0].equals("MOVE")) {
+                throw new IllegalArgumentException("Se esperaba un registro MOVE");
+            }
+            Move move = Move.parse(row[1], row[2], row.length == 5 ? row[4] : null);
+            position = ChessRules.advance(position, move);
+            history.add(new PlayedMove(move, Instant.parse(row[3]), position));
         }
         return new Room(code, white, black, Instant.parse(header[2]), history);
     }

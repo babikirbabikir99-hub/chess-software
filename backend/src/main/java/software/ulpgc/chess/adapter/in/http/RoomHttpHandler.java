@@ -84,7 +84,7 @@ public final class RoomHttpHandler implements HttpHandler {
         } else if (route.length == 2 && route[1].equals("moves")) {
             if (!method.equals("POST")) { wrongMethod(exchange, "POST"); return; }
             var body = form(exchange);
-            Move move = Move.parse(body.get("from"), body.get("to"));
+            Move move = Move.parse(body.get("from"), body.get("to"), body.get("promotion"));
             send(exchange, 200, RoomTextResponse.encode(rooms.play(code, session(exchange), ply(body), move)));
         } else {
             send(exchange, 404, "Ruta inexistente.");

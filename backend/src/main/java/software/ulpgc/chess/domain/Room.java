@@ -6,9 +6,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 public record Room(String code, Player white, Player black, Instant createdAt, List<PlayedMove> history) {
-    public static final Board INITIAL_BOARD = Board.startingPosition();
+    public static final Position INITIAL_POSITION = Position.initial();
+    public static final Board INITIAL_BOARD = INITIAL_POSITION.board();
 
     public Room {
         if (!validCode(code)) throw new IllegalArgumentException("Código de sala inválido.");
@@ -20,11 +22,15 @@ public record Room(String code, Player white, Player black, Instant createdAt, L
     }
 
     public Color turn() {
-        return history.size() % 2 == 0 ? Color.White : Color.Black;
+        return position().turn();
     }
 
-    public Board board() {
-        return history.isEmpty() ? INITIAL_BOARD : history.getLast().board();
+    public Position position() {
+        return history.isEmpty() ? INITIAL_POSITION : history.getLast().position();
+    }
+
+    public Stream<Position> positions() {
+        return Stream.concat(Stream.of(INITIAL_POSITION), history.stream().map(PlayedMove::position));
     }
 
     public Color sideOf(UUID session) {
@@ -37,9 +43,9 @@ public record Room(String code, Player white, Player black, Instant createdAt, L
         return new Room(code, white, opponent, createdAt, history);
     }
 
-    public Room record(Move move, Board board, Instant at) {
+    public Room record(Move move, Position position, Instant at) {
         var moves = new ArrayList<>(history);
-        moves.add(new PlayedMove(move, at, board));
+        moves.add(new PlayedMove(move, at, position));
         return new Room(code, white, black, createdAt, moves);
     }
 }

@@ -24,7 +24,8 @@ final class RoomTextResponse {
         text.append("INITIAL\t").append(board(Room.INITIAL_BOARD)).append('\n');
         for (PlayedMove played : room.history()) {
             text.append(String.join("\t", "MOVE", played.move().from().value(), played.move().to().value(),
-                    played.at().toString(), board(played.board()))).append('\n');
+                    played.at().toString(), board(played.board()),
+                    played.move().promotion() == null ? "" : played.move().promotion().name())).append('\n');
         }
         return text.toString();
     }
