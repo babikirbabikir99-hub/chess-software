@@ -5,29 +5,28 @@ Edición independiente de `chess-software` para Ingeniería de Software II, con 
 ## Ejecutar en IntelliJ IDEA
 
 1. Abre el `pom.xml` de la raíz como proyecto Maven y selecciona un JDK 21 o posterior en **Project Structure → Project SDK**.
-2. Ejecuta `software.ulpgc.chess.launcher.StudioMain` del módulo `launcher`. Usa la raíz del proyecto como directorio de trabajo. Este punto de entrada arranca ambos servidores.
+2. Ejecuta `software.ulpgc.chess.launcher.StudioMain`. Usa la raíz del proyecto como directorio de trabajo. Este punto de entrada arranca ambos servidores.
 3. Abre `http://localhost:5180`. La interfaz usa el origen `localhost` para coincidir con la configuración del backend. El botón **Stop** de IntelliJ detiene ambos servidores.
 
 Puedes ejecutar `BackendMain` y `FrontendMain` por separado para depurar cada aplicación.
 
 ### Ejecutar desde una terminal
 
-Desde la raíz, compila con Maven y arranca los dos servidores con el lanzador. En macOS o Linux, cambia los separadores `;` del classpath por `:`.
+Desde la raíz, compila con Maven y ejecuta el JAR. Su punto de entrada es `StudioMain`.
 
 ```powershell
 mvn clean package
-java -cp "launcher/target/chess-launcher-1.0.0.jar;backend/target/chess-backend-1.0.0.jar;frontend/target/chess-frontend-1.0.0.jar" software.ulpgc.chess.launcher.StudioMain
+java -jar target/chess-software-1.0.0.jar
 ```
 
 Para ejecutarlos por separado, usa una terminal para cada comando `java`.
 
 ```sh
-mvn clean package
-java -cp backend/target/chess-backend-1.0.0.jar software.ulpgc.chess.bootstrap.BackendMain
-java -cp frontend/target/chess-frontend-1.0.0.jar software.ulpgc.chess.web.FrontendMain
+java -cp target/chess-software-1.0.0.jar software.ulpgc.chess.bootstrap.BackendMain
+java -cp target/chess-software-1.0.0.jar software.ulpgc.chess.web.FrontendMain
 ```
 
-El backend usa el servidor HTTP del JDK. El frontend usa HTML, CSS y módulos JavaScript nativos. Ambos módulos carecen de dependencias de ejecución externas. Maven descarga sus complementos de compilación y empaquetado la primera vez. Para la interfaz se necesita un navegador moderno.
+El backend usa el servidor HTTP del JDK. El frontend usa HTML, CSS y módulos JavaScript nativos. Ambas aplicaciones carecen de dependencias de ejecución externas. Maven descarga sus complementos de compilación y empaquetado la primera vez. Para la interfaz se necesita un navegador moderno.
 
 ### Configuración
 
@@ -68,16 +67,36 @@ FrontendMain :5180 sirve HTML, JS, CSS y /config.
 BackendMain :8090 ofrece /api/rooms. Ambos arrancan por separado.
 ```
 
+### Organización del proyecto
+
+Hay un solo proyecto Maven. Los dos servidores conservan puntos de entrada y puertos propios, también cuando se arrancan desde el mismo proceso. La estructura sigue las capas del proyecto de referencia y usa las implementaciones de Ajedrez Studio.
+
+```text
+src/main/java/software/ulpgc/chess/
+├── domain/
+│   ├── model/       Tablero, jugadores, sala y posición
+│   ├── history/     Jugadas registradas
+│   └── rules/       Legalidad y tablas
+├── application/     Casos de uso de salas
+├── ports/           Contratos de entrada y salida
+├── adapters/        HTTP y persistencia de texto
+├── bootstrap/       Punto de entrada del backend
+├── web/             Punto de entrada del frontend
+└── launcher/        Arranque conjunto
+src/main/resources/web/   Aplicación web
+src/test/java/            Comprobaciones de casos de uso y reglas
+```
+
 ### Backend
 
-- `backend/src/main/java/software/ulpgc/chess/domain` contiene `Board`, `Square`, `Room`, `Player`, `Move` y `ChessRules`. `Position` conserva el turno, el derecho a enrocar, la casilla de captura al paso y el contador de medias jugadas.
-- `application/port/in/ChessRooms` declara crear, unir, consultar y jugar. `application/RoomService` coordina esos casos con el reloj, las reglas y el puerto `application/port/out/RoomStore`.
-- `adapter/in/http/RoomHttpHandler` traduce peticiones y respuestas HTTP. `adapter/out/file/TextRoomStore` guarda y recupera salas. `bootstrap/BackendMain` conecta las implementaciones.
+- `src/main/java/software/ulpgc/chess/domain` divide el modelo y el historial de las reglas. `ChessRules` valida jugadas y `DrawRules` detecta material insuficiente y repeticiones. `Position` conserva el turno, el derecho a enrocar, la casilla de captura al paso y el contador de medias jugadas.
+- `ports/in/ChessRooms` declara crear, unir, consultar y jugar. `application/RoomService` coordina esos casos con el reloj, las reglas y el puerto `ports/out/RoomStore`.
+- `adapters/http/RoomHttpHandler` traduce peticiones y respuestas HTTP. `adapters/persistence/TextRoomStore` guarda y recupera salas. `bootstrap/BackendMain` conecta las implementaciones.
 - La validación de ajedrez y el protocolo HTTP tienen responsabilidades distintas. El servicio depende del contrato pequeño `RoomStore`. Se puede sustituir el almacenamiento por otro adaptador que preserve ese contrato, como `MemoryStore` en la prueba.
 
 ### Frontend
 
-- `frontend/src/main/resources/web/domain/board.js` representa casillas, colores y posiciones del historial.
+- `src/main/resources/web/domain/board.js` representa casillas, colores y posiciones del historial.
 - `application/room-session.js` contiene los casos de interacción. Declara los puertos `RoomGateway` y `SeatStore` mediante JSDoc y los recibe en el constructor.
 - `adapter/in/dom-view.js` traduce clics y teclado en acciones y dibuja el estado. `adapter/out/http-rooms.js` implementa el puerto remoto, y `adapter/out/browser-seats.js` guarda las sesiones locales. `main.js` ensambla estas piezas. Un objeto con los métodos de `RoomGateway` permite probar `RoomSession` con respuestas simuladas.
 
@@ -138,8 +157,8 @@ El código permite leer la sala a quien lo conoce. El UUID del asiento autoriza 
 La comprobación de casos de uso usa un repositorio en memoria y un reloj fijo. Tras compilar con Maven, ejecútala desde la raíz en Windows. En macOS o Linux cambia el separador del classpath de `;` a `:`.
 
 ```powershell
-java -cp "backend/target/classes;backend/target/test-classes" software.ulpgc.chess.RoomServiceCheck
-java -cp "backend/target/classes;backend/target/test-classes" software.ulpgc.chess.StudioRulesCheck target/studio-test-data
+java -cp "target/classes;target/test-classes" software.ulpgc.chess.RoomServiceCheck
+java -cp "target/classes;target/test-classes" software.ulpgc.chess.StudioRulesCheck target/studio-test-data
 ```
 
 La comprobación valida salas, turnos, autorización, jugadas antiguas, movimientos ilegales, capturas, peón, jaque mate y ahogado. Termina con el mensaje `Verificación del dominio y los casos de uso completada.`
