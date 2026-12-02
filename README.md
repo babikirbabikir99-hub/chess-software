@@ -108,7 +108,7 @@ INITIAL	<64 símbolos del tablero inicial>
 MOVE	<origen>	<destino>	<fecha ISO-8601>	<64 símbolos del tablero resultante>	<promoción o vacío>
 ```
 
-`SESSION` aparece solo al crear o unirse. Hay un `MOVE` por jugada. `promotion` acepta `Q`, `R`, `B` o `N`. Si se omite al coronar desde un cliente anterior, el backend corona a dama. El alfabeto del tablero es `PNBRQK` para blancas y `pnbrqk` para negras, con `.` para huecos, recorriendo de `a8` a `h8` y bajando fila a fila. Los estados de la API son `WAITING`, `PLAYING`, `CHECK`, `CHECKMATE` `STALEMATE`, `DRAW_MATERIAL`, `DRAW_REPETITION` y `DRAW_75_MOVES`.
+`SESSION` aparece solo al crear o unirse. Hay un `MOVE` por jugada. `promotion` acepta `Q`, `R`, `B` o `N`. Si se omite al coronar desde un cliente anterior, el backend corona a dama. El alfabeto del tablero es `PNBRQK` para blancas y `pnbrqk` para negras, con `.` para huecos, recorriendo de `a8` a `h8` y bajando fila a fila. Los estados de la API son `WAITING`, `PLAYING`, `CHECK`, `CHECKMATE`, `STALEMATE`, `DRAW_MATERIAL`, `DRAW_REPETITION` y `DRAW_75_MOVES`.
 
 Los errores llevan un mensaje legible. `400` cubre datos incompletos o jugadas ilegales, `403` una sesión inválida, `404` una sala inexistente, `405` un método incorrecto y `409` sala llena, turno incorrecto, partida cerrada o versión desactualizada. `500` indica un error de almacenamiento. El frontend consulta la sala cada 1,5 segundos, indica si pierde conexión con el servidor y retoma las consultas al recuperarla.
 
