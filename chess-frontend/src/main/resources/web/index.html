@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ajedrez Studio</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/main.js"></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand"><span class="brand-icon" aria-hidden="true">♞</span> Ajedrez Studio</div>
+            <span id="connection" class="connection">Conectando</span>
+        </div>
+    </header>
+    <main>
+        <header class="room-header">
+            <div>
+                <h1 id="room-title">Tablero</h1>
+                <p id="status" aria-live="polite">Crea una sala o entra con un código.</p>
+            </div>
+            <button type="button" class="secondary copy" id="copy" hidden>Copiar enlace</button>
+        </header>
+        <div class="layout">
+            <section class="game" aria-label="Tablero de ajedrez">
+                <div class="player" id="top-player"></div>
+                <div class="board" id="board" role="group" aria-label="Casillas del tablero"></div>
+                <div class="player" id="bottom-player"></div>
+            </section>
+            <aside class="panels">
+                <section class="panel">
+                    <div class="panel-heading"><h2>Salas</h2></div>
+                    <form id="room-form">
+                        <label for="name">Alias</label>
+                        <input id="name" name="name" maxlength="30" autocomplete="nickname" placeholder="Tu nombre de jugador">
+                        <button class="primary" type="submit" value="create">Crear sala</button>
+                        <div class="divider" aria-hidden="true"></div>
+                        <label for="code">Código de sala</label>
+                        <input id="code" name="code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="Ej. A1B2C3D4">
+                        <div class="actions">
+                            <button class="secondary" type="submit" value="join">Unirme</button>
+                            <button class="secondary" type="submit" value="watch">Ver sala</button>
+                        </div>
+                    </form>
+                </section>
+                <section class="panel">
+                    <div class="panel-heading"><h2>Historial</h2><span id="move-count">0 jugadas</span></div>
+                    <p class="empty" id="empty-history">Aquí aparecerán los movimientos de la sala.</p>
+                    <ol id="moves" class="moves" aria-label="Jugadas registradas"></ol>
+                    <div id="replay" class="replay" hidden>
+                        <div class="actions">
+                            <button type="button" class="secondary" id="previous" aria-label="Jugada anterior">←</button>
+                            <button type="button" class="secondary" id="next" aria-label="Jugada siguiente">→</button>
+                            <button type="button" class="secondary" id="live">En directo</button>
+                        </div>
+                        <p id="replay-label" aria-live="polite"></p>
+                    </div>
+                </section>
+                <p id="notice" role="status" hidden></p>
+                <p id="error" role="alert" hidden></p>
+            </aside>
+        </div>
+    </main>
+    <dialog id="promotion-dialog" aria-labelledby="promotion-title">
+        <h2 id="promotion-title">Promocionar peón</h2>
+        <form method="dialog" class="promotion-form">
+            <button class="secondary" value="Q"><span aria-hidden="true">♛</span>Dama</button>
+            <button class="secondary" value="R"><span aria-hidden="true">♜</span>Torre</button>
+            <button class="secondary" value="B"><span aria-hidden="true">♝</span>Alfil</button>
+            <button class="secondary" value="N"><span aria-hidden="true">♞</span>Caballo</button>
+            <button class="secondary cancel" value="">Cancelar</button>
+        </form>
+    </dialog>
+</body>
+</html>

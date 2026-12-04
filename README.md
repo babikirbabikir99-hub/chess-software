@@ -1,145 +1,165 @@
-# chess-software
+# Ajedrez Studio
 
-Sistema de salas de ajedrez para Ingeniería de Software II. Dos personas entran con un código compartido y juegan desde sus navegadores. El servidor valida turnos y movimientos. Cada sala conserva sus jugadores y jugadas en un archivo de texto. El historial se puede consultar y reproducir como jugador o espectador.
+Proyecto de Ingeniería de Software II. Dos personas entran en una sala de ajedrez con un código compartido, juegan desde el navegador y pueden reproducir el historial. El backend valida las jugadas y las guarda en SQLite.
 
 ## Ejecutar en IntelliJ IDEA
 
-1. Abre el `pom.xml` de la raíz como proyecto Maven y selecciona un JDK 21 o posterior en **Project Structure → Project SDK**.
-2. Ejecuta `software.ulpgc.chess.bootstrap.BackendMain` del módulo `backend`. Usa la raíz del proyecto como directorio de trabajo.
-3. Ejecuta `software.ulpgc.chess.web.FrontendMain` del módulo `frontend`.
-4. Abre `http://localhost:5173`. La interfaz usa el origen `localhost` para coincidir con la configuración del backend.
+1. Abre el `pom.xml` de la raíz como proyecto Maven. Selecciona un **JDK 21 o posterior** y espera a que se importen los tres módulos.
+2. En `chess-frontend`, ejecuta `software.ulpgc.chess.launcher.StudioMain`. Usa la raíz del proyecto como directorio de trabajo para abrir su carpeta `data`.
+3. Abre [el tablero local](http://localhost:5180). El botón **Stop** de IntelliJ detiene los dos servidores.
 
-### Ejecutar desde una terminal
+Puedes ejecutar `software.ulpgc.chess.backend.config.BackendMain` y `software.ulpgc.chess.frontend.config.FrontendMain` por separado. Ambos se sirven por HTTP local.
 
-Desde la raíz, compila con Maven. Ejecuta cada comando `java` en su propia terminal.
+### Ejecutar sin IntelliJ
 
-```sh
-mvn clean package
-java -cp backend/target/chess-backend-1.0.0.jar software.ulpgc.chess.bootstrap.BackendMain
-java -cp frontend/target/chess-frontend-1.0.0.jar software.ulpgc.chess.web.FrontendMain
+Desde la raíz, compila con Maven y ejecuta el JAR que incluye SQLite JDBC.
+
+```powershell
+mvn clean verify
+java -jar chess-frontend/target/chess-frontend-1.0.0.jar
 ```
 
-El backend usa el servidor HTTP del JDK. El frontend usa HTML, CSS y módulos JavaScript nativos. Ambos módulos carecen de dependencias de ejecución externas. Maven descarga sus complementos de compilación y empaquetado la primera vez. Para la interfaz se necesita un navegador moderno.
+Para ejecutar las dos aplicaciones de forma independiente, abre una terminal por comando desde la raíz después de compilar.
 
-### Configuración
+```powershell
+java -cp chess-frontend/target/chess-frontend-1.0.0.jar software.ulpgc.chess.backend.config.BackendMain
+java -cp chess-frontend/target/chess-frontend-1.0.0.jar software.ulpgc.chess.frontend.config.FrontendMain
+```
 
-Las variables se leen al iniciar cada aplicación. En IntelliJ se pueden indicar en **Run → Edit Configurations → Environment variables**.
+Para probar el motor desde la consola, ejecuta el mismo JAR con `--console`. Este modo permite practicar en memoria. Si quieres conservar la partida, créala en el tablero web. Puedes pasar como segundo argumento una posición FEN inicial.
 
-| Aplicación | Variable | Valor predeterminado |
-| --- | --- | --- |
-| Backend | `CHESS_BACKEND_HOST` | `127.0.0.1` |
-| Backend | `CHESS_BACKEND_PORT` | `8080` |
-| Backend | `CHESS_FRONTEND_ORIGIN` | `http://localhost:5173` |
-| Backend | `CHESS_DATA_DIR` | `data`, relativo al directorio de trabajo |
-| Frontend | `CHESS_FRONTEND_HOST` | `127.0.0.1` |
-| Frontend | `CHESS_FRONTEND_PORT` | `5173` |
-| Frontend | `CHESS_API_URL` | `http://localhost:8080` |
+```powershell
+java -jar chess-frontend/target/chess-frontend-1.0.0.jar --console
+java -jar chess-frontend/target/chess-frontend-1.0.0.jar --console "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2"
+```
 
-Para jugar desde dos dispositivos en la misma red local, enlaza ambos servidores a `0.0.0.0`. Define el origen permitido con la dirección y el puerto desde los que ambos jugadores abrirán el frontend, y la URL de la API con la dirección del equipo que ejecuta el backend. Por ejemplo, en una red privada podrían ser `http://192.168.1.20:5173` y `http://192.168.1.20:8080`. Abre la misma URL del frontend desde ambos equipos.
+Maven descarga sus complementos, JUnit 5 para las pruebas y SQLite JDBC para el backend. La base de datos se aloja en un archivo local. El tablero usa HTML, CSS y JavaScript nativo.
 
-## Jugar y reproducir una partida
+| Variable | Valor predeterminado |
+| --- | --- |
+| `CHESS_BACKEND_HOST` | `127.0.0.1` |
+| `CHESS_BACKEND_PORT` | `8090` |
+| `CHESS_FRONTEND_ORIGIN` | `http://localhost:5180` |
+| `CHESS_DATA_DIR` | `data`, relativo al directorio de trabajo |
+| `CHESS_FRONTEND_HOST` | `127.0.0.1` |
+| `CHESS_FRONTEND_PORT` | `5180` |
+| `CHESS_API_URL` | `http://localhost:8090` |
 
-1. Escribe un alias y pulsa **Crear sala**. Tendrás las blancas. Comparte el código o el enlace.
-2. El segundo jugador abre el enlace o introduce el código, escribe su alias y pulsa **Unirme**. Tendrá las negras. Para simular ambos jugadores en un mismo equipo, usa un navegador normal y una ventana privada.
-3. Pulsa una pieza propia y luego su destino. También puedes usar las flechas del teclado para recorrer las casillas y Enter para seleccionarlas. Las negras ven el tablero girado.
-4. Si tienes el código, **Ver sala** abre la partida en modo lectura salvo que ya tengas un asiento guardado en ese navegador. La hoja de movimientos se actualiza al consultar la sala.
+Para permitir dos equipos en la misma red local, configura los dos hosts como `0.0.0.0` y usa la IP del equipo que sirve el proyecto en el origen del frontend y la URL de la API. Emplea los puertos de la tabla y abre el mismo origen del frontend en ambos navegadores.
 
-### Reproducción como aportación del proyecto
+## Jugar y consultar una partida
 
-Cada jugada del historial abre la posición inmediatamente posterior. Las flechas permiten retroceder hasta el tablero inicial y **En directo** vuelve a la posición actual. Así el espectador puede revisar una secuencia y el jugador puede estudiar una partida recuperada. La reproducción cambia la posición mostrada en el navegador, mientras el historial oficial sigue en el backend.
+1. Escribe un alias, pulsa **Crear sala** y comparte el código o el enlace.
+2. El segundo usuario abre el enlace, escribe su alias y pulsa **Unirme**. Para hacer la prueba en un solo equipo, usa una ventana normal y una privada.
+3. Pulsa una pieza propia y su casilla de destino cuando sea tu turno. Para enrocar, mueve el rey dos casillas hacia la torre. En la última fila se abre el selector de promoción.
+4. Selecciona una jugada en **Historial** para ver la posición correspondiente. Pulsa **En directo** para volver al tablero actual. También puedes abrir la partida como espectador con **Ver sala**.
 
-## Arquitectura
+La aportación del proyecto es la reproducción interactiva de las partidas. Los jugadores pueden revisar una posición anterior sin cambiar el tablero compartido.
+
+## Estructura y dependencias
 
 ```text
-Navegador                         Servidor Java                  Almacenamiento
-UI → caso de uso → puerto HTTP ──→ API → caso de uso → puerto ──→ data/CODIGO.txt
-                    ↑                   ↓
-               HttpRooms          reglas y tablero
-
-FrontendMain :5173 sirve HTML, JS, CSS y /config.
-BackendMain :8080 ofrece /api/rooms. Ambos arrancan por separado.
+pom.xml                    Maven padre, Java 21 y JUnit 5
+chess-core/
+  core/model/               Tablero, posición, casillas, piezas y movimientos
+  core/history/             Jugada registrada y posición resultante
+  core/rules/               Legalidad, cambios de posición, jaque y tablas
+  core/notation/            Contrato Deserializer e implementación FEN
+chess-backend/
+  backend/domain/           Sala y jugador
+  backend/application/
+    port/in/                ChessRooms, operaciones que ofrece la aplicación
+    port/out/               RoomStore, contrato de almacenamiento
+    service/                RoomService, ejecución de los casos de uso
+  backend/adapter/
+    in/web/                 Entrada HTTP
+    out/persistence/        SQLite e importación de datos antiguos
+  backend/config/           BackendMain, configuración y ensamblaje
+chess-frontend/
+  frontend/ui/console/      ConsoleGame, entrada por consola
+  frontend/application/port/ GameService, contrato para la consola
+  frontend/adapter/local/   LocalGameService, práctica local con el motor compartido
+  frontend/config/         FrontendMain, servidor de recursos web
+  launcher/                StudioMain, arranque conjunto
+  src/main/resources/web/  Frontend web con UI, casos de uso y adaptador HTTP
 ```
 
-### Backend
+- **Núcleo.** `chess-core` contiene las reglas compartidas por el backend y por la consola. `MoveLegality` valida la jugada, `PositionTransition` calcula la posición siguiente y `DrawRules` detecta tablas.
+- **Backend.** `RoomHttpHandler` traduce HTTP al puerto `ChessRooms`. `RoomService` coordina sesión, turno, reglas del ajedrez y almacenamiento mediante `RoomStore`. `BackendMain` inyecta `SqliteRoomStore`.
+- **Frontend web.** `dom-view.js` traduce clics. `room-session.js` contiene la interacción con la sala mediante el puerto `RoomGateway`. `http-rooms.js` implementa ese puerto y `browser-seats.js` guarda la sesión en el navegador.
+- **Composición.** `StudioMain` enlaza ambos servidores. La dependencia del módulo del frontend hacia el backend permite este arranque conjunto. En el navegador, el único acceso a las salas es por HTTP.
 
-- `backend/src/main/java/software/ulpgc/chess/domain` contiene `Board`, `Square`, `Room`, `Player`, `Move` y `ChessRules`. El modelo de tablero se adaptó de los ZIP de partida.
-- `application/port/in/ChessRooms` declara crear, unir, consultar y jugar. `application/RoomService` coordina esos casos con el reloj, las reglas y el puerto `application/port/out/RoomStore`.
-- `adapter/in/http/RoomHttpHandler` traduce peticiones y respuestas HTTP. `adapter/out/file/TextRoomStore` guarda y recupera salas. `bootstrap/BackendMain` conecta las implementaciones.
-- La validación de ajedrez y el protocolo HTTP tienen responsabilidades distintas. El servicio depende del contrato pequeño `RoomStore`. Se puede sustituir el almacenamiento por otro adaptador que preserve ese contrato, como `MemoryStore` en la prueba.
+```text
+Navegador → HTTP → ChessRooms → RoomService → reglas del core
+                                    └───────→ RoomStore ← SqliteRoomStore → chess.db
+Consola → GameService ← LocalGameService → reglas del core
+```
 
-### Frontend
+## Base de datos e historial
 
-- `frontend/src/main/resources/web/domain/board.js` representa casillas, colores y posiciones del historial.
-- `application/room-session.js` contiene los casos de interacción. Declara los puertos `RoomGateway` y `SeatStore` mediante JSDoc y los recibe en el constructor.
-- `adapter/in/dom-view.js` traduce clics y teclado en acciones y dibuja el estado. `adapter/out/http-rooms.js` implementa el puerto remoto, y `adapter/out/browser-seats.js` guarda las sesiones locales. `main.js` ensambla estas piezas. Un objeto con los métodos de `RoomGateway` permite probar `RoomSession` con respuestas simuladas.
+El servidor abre **`data/chess.db`** y crea las tablas si faltan. La tabla `rooms` guarda el código, la fecha y los jugadores con sus UUID de sesión. La tabla `moves` guarda las jugadas ordenadas por sala y número, con origen, destino, fecha y promoción. La lectura reconstruye cada posición para que se pueda reproducir la partida.
 
-## Modelo y persistencia
+Cada actualización de sala y jugadas se guarda en una transacción. Si una escritura falla, SQLite revierte el cambio completo. Usa una instancia de backend por archivo de base de datos. Los archivos de datos están excluidos por Git.
 
-| Modelo | Datos |
-| --- | --- |
-| Jugador | Alias y UUID de sesión. Cada asiento se asigna a un color. |
-| Sala / partida | Código de ocho caracteres hexadecimales, fecha UTC, asiento de blancas, asiento opcional de negras e historial ordenado. Cada sala representa una partida. |
-| Jugada | Casillas de origen y destino, fecha UTC y posición resultante en memoria. |
-| Estado | Turno por paridad del historial. Espera, juego, jaque, mate o ahogado calculados a partir de la sala y del tablero. En mate gana el color contrario al turno actual. |
-
-Cada archivo `data/CODIGO.txt` usa UTF-8 y columnas separadas por tabuladores. Empieza por `CHESS-ROOM-1`, código y fecha. Le siguen `WHITE` y, al unirse el rival, `BLACK`, cada uno con el UUID de sesión y el alias. Cada línea `MOVE` guarda origen, destino y fecha. Al cargar el archivo se reconstruyen las posiciones desde el tablero inicial. El UUID permite restablecer el asiento tras reiniciar el backend si sigue guardado en el navegador. Los archivos de datos están excluidos por `.gitignore`.
-
-El adaptador escribe primero un archivo temporal y lo reemplaza mediante un movimiento atómico dentro del mismo directorio. La aplicación serializa las operaciones de sala dentro de una instancia. Se requiere un sistema de archivos compatible con ese reemplazo. Usa un solo backend por directorio de datos.
+Si el directorio contiene partidas antiguas `CODIGO.txt`, el arranque las importa a SQLite con su código y su historial. La importación conserva los archivos de origen como copia y omite los códigos que ya existen en la base. Las partidas nuevas se guardan en SQLite. El código de sala permite consultar la partida, mientras que el UUID del asiento autoriza las jugadas.
 
 ## Contrato HTTP
 
-Los POST envían `application/x-www-form-urlencoded`. Las respuestas son `text/plain; charset=UTF-8`. El código se acepta en mayúsculas o minúsculas.
-
-| Método y ruta | Entrada | Éxito |
+| Método y ruta | Entrada | Respuesta de éxito |
 | --- | --- | --- |
-| `POST /api/rooms` | `name`, alias de hasta 30 caracteres | `201`, sesión de blancas y sala |
-| `POST /api/rooms/{code}/join` | `name` | `200`, sesión de negras y sala |
+| `POST /api/rooms` | `name`, alias de hasta 30 caracteres | `201`, asiento de blancas y sala |
+| `POST /api/rooms/{code}/join` | `name` | `200`, asiento de negras y sala |
 | `GET /api/rooms/{code}` | Código de sala | `200`, estado e historial |
-| `POST /api/rooms/{code}/moves` | `Authorization: Bearer <UUID>`, más `from`, `to` y `ply` | `200`, estado e historial actualizados |
+| `POST /api/rooms/{code}/moves` | `Authorization: Bearer <UUID>`, más `from`, `to`, `ply` y `promotion` opcional | `200`, estado e historial actualizados |
 
-`ply` es el número de jugadas que el cliente ya conoce. Si ese número quedó desactualizado, la operación se rechaza para evitar que una petición antigua se aplique a una posición nueva.
-
-Cada respuesta exitosa contiene registros separados por saltos de línea, con campos separados por tabuladores. Los corchetes angulares indican valores de ejemplo.
+Los POST envían `application/x-www-form-urlencoded`. Las respuestas son `text/plain; charset=UTF-8`. Cada fila del mensaje contiene campos separados por tabuladores.
 
 ```text
-SESSION	<uuid>	<White o Black>
-ROOM	<código>	<fecha ISO-8601>	<estado>	<turno>	<alias blancas>	<alias negras o vacío>
-INITIAL	<64 símbolos del tablero inicial>
-MOVE	<origen>	<destino>	<fecha ISO-8601>	<64 símbolos del tablero resultante>
+SESSION    <uuid>       <White o Black>
+ROOM       <código>     <fecha>       <estado>    <turno>      <blancas>   <negras o vacío>
+INITIAL    <64 símbolos de la posición inicial>
+MOVE       <origen>     <destino>     <fecha>     <tablero>    <promoción o vacío>
 ```
 
-`SESSION` aparece solo al crear o unirse. Hay un `MOVE` por jugada. El alfabeto del tablero es `PNBRQK` para blancas y `pnbrqk` para negras, con `.` para huecos, recorriendo de `a8` a `h8` y bajando fila a fila. Los estados de la API son `WAITING`, `PLAYING`, `CHECK`, `CHECKMATE` y `STALEMATE`.
+El historial enumera el tablero de `a8` a `h1`, con un carácter por casilla. Las piezas blancas se representan en mayúsculas y las negras en minúsculas. `ply` indica el total de jugadas que ya conoce el navegador. Si cambió, el servidor rechaza la petición. La promoción admite `Q`, `R`, `B` y `N`. El valor predeterminado es dama.
 
-Los errores llevan un mensaje legible. `400` cubre datos incompletos o jugadas ilegales, `403` una sesión inválida, `404` una sala inexistente, `405` un método incorrecto y `409` sala llena, turno incorrecto, partida cerrada o versión desactualizada. `500` indica un error de almacenamiento. El frontend consulta la sala cada 1,5 segundos, indica si pierde conexión con el servidor y retoma las consultas al recuperarla.
+Los errores devuelven un mensaje legible. `400` cubre datos o jugadas inválidas, `403` una sesión inválida, `404` una sala inexistente, `405` un método incorrecto y `409` los conflictos de sala. `500` indica un fallo de almacenamiento. El frontend consulta la sala cada 1,5 segundos e indica si pierde conexión.
 
 ## Reglas y límites
 
-- Se validan los turnos, el movimiento de las seis piezas, el doble paso inicial, las capturas, el bloqueo de trayectorias y la seguridad del rey. Se reconoce jaque, mate y ahogado según el conjunto de reglas implementado. El peón se corona automáticamente a dama.
-- Quedan fuera el enroque, la captura al paso, la promoción a otras piezas y las demás causas de tablas. La partida está pensada para dos jugadores humanos.
-- El código permite leer la sala a quien lo conoce. El UUID del asiento autoriza las jugadas y se guarda en el navegador. La aplicación usa HTTP local y está preparada para una demostración académica. La consulta periódica detecta pérdida de conexión con el servidor, sin seguimiento de presencia individual.
+Se aplican las reglas de movimiento, captura, bloqueo, protección del rey, enroque en ambos flancos, captura al paso y promoción. La partida termina por mate, ahogado, repetición quíntuple, 75 jugadas por bando sin captura ni movimiento de peón o los casos de material insuficiente implementados. Estos últimos cubren rey contra rey, rey y caballo contra rey y posiciones donde solo quedan reyes y alfiles de casillas del mismo color.
 
-## Verificación
+Quedan fuera las reclamaciones de tablas por triple repetición o 50 jugadas, demás posiciones muertas, abandono, tablas por acuerdo, reloj y procedimientos de torneo. El servidor sin configuración adicional está pensado para ejecutarse en local.
 
-La comprobación de casos de uso usa un repositorio en memoria y un reloj fijo. Tras compilar con Maven, ejecútala desde la raíz en Windows. En macOS o Linux cambia el separador del classpath de `;` a `:`.
+## Verificación y capturas
 
-```powershell
-java -cp "backend/target/classes;backend/target/test-classes" software.ulpgc.chess.RoomServiceCheck
-```
+`mvn clean verify` ejecuta las pruebas JUnit de reglas, consola, lectura FEN, persistencia, importación idempotente y reversión de transacciones.
 
-La comprobación valida salas, turnos, autorización, jugadas antiguas, movimientos ilegales, capturas, peón, jaque mate y ahogado. Termina con el mensaje `Verificación del dominio y los casos de uso completada.`
+1. Abre el tablero en dos sesiones de navegador. Crea una sala en una y únete con su código en la otra.
+2. Juega `d2 → d4`, `d7 → d5` y `c1 → f4`. Las tres jugadas deben aparecer en ambos historiales. Puedes seleccionar la segunda y volver a **En directo**.
+3. En una sala nueva con ambos jugadores, intenta `e2 → e5`. El servidor devuelve HTTP `400` y el tablero muestra «Movimiento ilegal para esa pieza o para su rey». El historial permanece vacío.
+4. Reinicia el backend con el mismo `CHESS_DATA_DIR`. Abre la primera sala con su código y comprueba que conserva las tres jugadas.
 
-La verificación de navegador abrió dos sesiones independientes, creó una sala, unió al segundo jugador, rechazó `e2 → e5` y registró `d2 → d4`, `d7 → d5` y `c1 → f4`. Luego retrocedió a la posición 2, paró el servidor, comprobó el aviso de desconexión y lo reinició conservando el directorio de datos. El historial permaneció idéntico. Las negras recargaron el navegador y pudieron jugar `a7 → a6`. También se comprobaron las respuestas `403`, `404` y `409` mediante HTTP.
+`RoomServiceTest` demuestra el cambio de adaptador con una implementación de `RoomStore` en memoria. Para probar el frontend sin HTTP, construye `RoomSession` con un objeto que implemente `RoomGateway` y devuelva una sala de prueba. El código de interacción usa ese objeto en lugar de `HttpRooms`.
 
-### Capturas
+![Sala creada](docs/capturas/sala.png)
 
-**Sala creada y a la espera del segundo jugador**
+![Tablero con dos jugadores](docs/capturas/tablero.png)
 
-![Sala abierta con su código](docs/capturas/sala.png)
+![Historial en modo reproducción](docs/capturas/historial.png)
 
-**Tablero en directo con ambos jugadores**
+[Selector de promoción](docs/capturas/promocion.png) · [Tablero en móvil](docs/capturas/movil.png)
 
-![Tablero con dos jugadores y movimientos registrados](docs/capturas/tablero.png)
+## Guion para la exposición
 
-**Historial en modo reproducción**
+1. **Arranque.** Ejecuta `StudioMain` y abre una sala en dos sesiones de navegador.
+2. **Una jugada.** Mueve el peón de `e2` a `e4`. Enseña cómo `RoomHttpHandler` llama a `RoomService.play`, cómo se valida el turno y cómo `ChessRules.play` devuelve una posición nueva.
+3. **Persistencia.** Señala que `RoomService` pide guardar la sala mediante `RoomStore`. Enseña el archivo `chess.db` y el historial de la sala. Evita mostrar UUID de sesión en la exposición.
 
-![Reproducción de la posición 2 de 3](docs/capturas/historial.png)
+| SOLID | Ejemplo en el código |
+| --- | --- |
+| S · Responsabilidad única | El adaptador HTTP traduce peticiones, `ChessRules` aplica las reglas y `SqliteRoomStore` guarda los datos. |
+| O · Abierto a extensión | Un almacenamiento nuevo se añade implementando `RoomStore` y conectándolo en `BackendMain`. |
+| L · Sustitución | La prueba del servicio sustituye SQLite por un almacenamiento en memoria que cumple `find` y `save`. |
+| I · Segregación | `RoomStore` expone almacenamiento. `ChessRooms` declara las operaciones que usa la entrada HTTP. |
+| D · Inversión | `RoomService` recibe un `RoomStore`. El adaptador de SQLite implementa ese puerto del núcleo de la aplicación. |

@@ -1,7 +1,6 @@
 target/
 /out/
-/backend/out/
-/frontend/out/
+/chess-*/out/
 build/
 bin/
 .idea/
@@ -14,3 +13,8 @@ bin/
 data/
 *.tmp
 .env
+*.log
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
