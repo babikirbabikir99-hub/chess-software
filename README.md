@@ -19,6 +19,13 @@ mvn clean verify
 java -jar chess-frontend/target/chess-frontend-1.0.0.jar
 ```
 
+Para ejecutar las dos aplicaciones de forma independiente, abre una terminal por comando desde la raíz después de compilar.
+
+```powershell
+java -cp chess-frontend/target/chess-frontend-1.0.0.jar software.ulpgc.chess.backend.config.BackendMain
+java -cp chess-frontend/target/chess-frontend-1.0.0.jar software.ulpgc.chess.frontend.config.FrontendMain
+```
+
 Para probar el motor desde la consola, ejecuta el mismo JAR con `--console`. Este modo permite practicar en memoria. Si quieres conservar la partida, créala en el tablero web. Puedes pasar como segundo argumento una posición FEN inicial.
 
 ```powershell
@@ -126,7 +133,14 @@ Quedan fuera las reclamaciones de tablas por triple repetición o 50 jugadas, de
 
 ## Verificación y capturas
 
-`mvn clean verify` ejecuta las pruebas JUnit de reglas, consola, lectura FEN, persistencia, importación idempotente y reversión de transacciones. Para repetir la demostración, crea una sala con dos navegadores, juega varias veces, revisa el historial, reinicia el backend y vuelve a entrar con el mismo código.
+`mvn clean verify` ejecuta las pruebas JUnit de reglas, consola, lectura FEN, persistencia, importación idempotente y reversión de transacciones.
+
+1. Abre el tablero en dos sesiones de navegador. Crea una sala en una y únete con su código en la otra.
+2. Juega `d2 → d4`, `d7 → d5` y `c1 → f4`. Las tres jugadas deben aparecer en ambos historiales. Puedes seleccionar la segunda y volver a **En directo**.
+3. En una sala nueva con ambos jugadores, intenta `e2 → e5`. El servidor devuelve HTTP `400` y el tablero muestra «Movimiento ilegal para esa pieza o para su rey». El historial permanece vacío.
+4. Reinicia el backend con el mismo `CHESS_DATA_DIR`. Abre la primera sala con su código y comprueba que conserva las tres jugadas.
+
+`RoomServiceTest` demuestra el cambio de adaptador con una implementación de `RoomStore` en memoria. Para probar el frontend sin HTTP, construye `RoomSession` con un objeto que implemente `RoomGateway` y devuelva una sala de prueba. El código de interacción usa ese objeto en lugar de `HttpRooms`.
 
 ![Sala creada](docs/capturas/sala.png)
 
