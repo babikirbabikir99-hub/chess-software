@@ -13,3 +13,7 @@ data/
 *.tmp
 .env
 *.log
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
