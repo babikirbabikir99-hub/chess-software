@@ -1,8 +1,9 @@
 import { boardAt, colorOf } from "../domain/board.js";
+import { isRunning } from "../domain/match-clock.js";
 
 /**
  * @typedef {object} RoomGateway
- * @property {(name: string) => Promise<object>} create
+ * @property {(name: string, options?: {minutes: number, difficulty?: string}) => Promise<object>} create
  * @property {(code: string, name: string) => Promise<object>} join
  * @property {(code: string) => Promise<object>} read
  * @property {(code: string, token: string, ply: number, from: string, to: string, promotion?: string) => Promise<object>} play
@@ -36,7 +37,7 @@ export class RoomSession {
     get state() {
         const room = this.#room;
         const ply = this.#replay ?? room?.moves.length ?? 0;
-        const playable = room && ["PLAYING", "CHECK"].includes(room.status);
+        const playable = room && isRunning(room.status);
         return {
             room, color: this.#seat?.color ?? null,
             board: boardAt(room, ply), ply,
@@ -47,12 +48,12 @@ export class RoomSession {
         };
     }
 
-    async open(action, code, name) {
+    async open(action, code, name, options) {
         if (this.#busy) return;
         try {
             this.#start();
             const access = action === "create"
-                ? await this.#gateway.create(name)
+                ? await this.#gateway.create(name, options)
                 : action === "join"
                     ? await this.#gateway.join(code, name)
                     : { room: await this.#gateway.read(code) };
@@ -87,6 +88,8 @@ export class RoomSession {
                 this.#promotion = null;
                 this.#selected = null;
                 this.#emit();
+            } else {
+                previous.clock = room.clock;
             }
         } catch (error) {
             if (!this.#busy && this.#room === previous && this.#error !== error.message) {

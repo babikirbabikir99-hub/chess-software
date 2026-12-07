@@ -7,9 +7,14 @@ function decode(text) {
             case "SESSION":
                 seat = { token: fields[0], color: fields[1] };
                 break;
-            case "ROOM":
-                [room.code, room.createdAt, room.status, room.turn, room.white, room.black] = fields;
+            case "ROOM": {
+                const [code, createdAt, status, turn, white, black, difficulty, whiteMs, blackMs] = fields;
+                Object.assign(room, { code, createdAt, status, turn, white, black, difficulty });
+                if (whiteMs !== undefined && whiteMs !== "" && blackMs !== undefined && blackMs !== "") {
+                    room.clock = { White: Number(whiteMs), Black: Number(blackMs), receivedAt: performance.now() };
+                }
                 break;
+            }
             case "INITIAL":
                 [room.initial] = fields;
                 break;
@@ -35,8 +40,10 @@ export class HttpRooms {
         this.url = baseUrl.replace(/\/$/, "") + "/api/rooms";
     }
 
-    create(name) {
-        return this.#request("", { name });
+    create(name, { minutes = 0, difficulty } = {}) {
+        const fields = { name, minutes };
+        if (difficulty) fields.difficulty = difficulty;
+        return this.#request("", fields);
     }
 
     join(code, name) {

@@ -5,6 +5,7 @@ import software.ulpgc.chess.backend.application.port.in.ChessRooms.View;
 import software.ulpgc.chess.core.model.Board;
 import software.ulpgc.chess.core.history.PlayedMove;
 import software.ulpgc.chess.backend.domain.Room;
+import software.ulpgc.chess.core.model.board.Color;
 import software.ulpgc.chess.core.model.board.Piece;
 import software.ulpgc.chess.core.model.board.Square;
 
@@ -18,9 +19,12 @@ final class RoomTextResponse {
     static String encode(View view) {
         Room room = view.room();
         String black = room.black() == null ? "" : room.black().name();
+        String difficulty = room.difficulty() == null ? "" : room.difficulty().name();
+        String whiteMs = room.clock() == null ? "" : String.valueOf(room.clock().remaining(Color.White, room.turn(), view.at()));
+        String blackMs = room.clock() == null ? "" : String.valueOf(room.clock().remaining(Color.Black, room.turn(), view.at()));
         StringBuilder text = new StringBuilder();
         text.append(String.join("\t", "ROOM", room.code(), room.createdAt().toString(),
-                view.status().name(), room.turn().name(), room.white().name(), black)).append('\n');
+                view.status().name(), room.turn().name(), room.white().name(), black, difficulty, whiteMs, blackMs)).append('\n');
         text.append("INITIAL\t").append(board(Room.INITIAL_BOARD)).append('\n');
         for (PlayedMove played : room.history()) {
             text.append(String.join("\t", "MOVE", played.move().from().value(), played.move().to().value(),

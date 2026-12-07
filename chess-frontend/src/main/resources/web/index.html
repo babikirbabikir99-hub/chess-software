@@ -11,7 +11,10 @@
     <header class="topbar">
         <div class="topbar-inner">
             <div class="brand"><span class="brand-icon" aria-hidden="true">♞</span> Ajedrez Studio</div>
-            <span id="connection" class="connection">Conectando</span>
+            <div class="top-controls">
+                <label class="theme-switch"><input id="dark-mode" type="checkbox" role="switch" checked> Modo oscuro</label>
+                <span id="connection" class="connection">Conectando</span>
+            </div>
         </div>
     </header>
     <main>
@@ -19,6 +22,7 @@
             <div>
                 <h1 id="room-title">Tablero</h1>
                 <p id="status" aria-live="polite">Crea una sala o entra con un código.</p>
+                <p id="opponent-note" hidden></p>
             </div>
             <button type="button" class="secondary copy" id="copy" hidden>Copiar enlace</button>
         </header>
@@ -30,17 +34,37 @@
             </section>
             <aside class="panels">
                 <section class="panel">
-                    <div class="panel-heading"><h2>Salas</h2></div>
+                    <div class="panel-heading"><h2 id="match-heading">Salas</h2></div>
                     <form id="room-form">
+                        <button class="secondary" type="button" id="computer-mode" aria-controls="opponent-options"
+                                aria-expanded="false">Jugar contra la máquina</button>
                         <label for="name">Alias</label>
                         <input id="name" name="name" maxlength="30" autocomplete="nickname" placeholder="Tu nombre de jugador">
-                        <button class="primary" type="submit" value="create">Crear sala</button>
-                        <div class="divider" aria-hidden="true"></div>
-                        <label for="code">Código de sala</label>
-                        <input id="code" name="code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="Ej. A1B2C3D4">
-                        <div class="actions">
-                            <button class="secondary" type="submit" value="join">Unirme</button>
-                            <button class="secondary" type="submit" value="watch">Ver sala</button>
+                        <div id="opponent-options" class="match-fields" hidden>
+                            <label for="difficulty">Dificultad</label>
+                            <select id="difficulty" name="difficulty">
+                                <option value="FACIL">Fácil</option>
+                                <option value="MEDIA" selected>Media</option>
+                                <option value="DIFICIL">Difícil</option>
+                            </select>
+                        </div>
+                        <label for="minutes">Tiempo por jugador</label>
+                        <select id="minutes" name="minutes">
+                            <option value="0">Sin reloj</option>
+                            <option value="1">1 min</option>
+                            <option value="3">3 min</option>
+                            <option value="5">5 min</option>
+                            <option value="10">10 min</option>
+                        </select>
+                        <button id="new-match" class="primary" type="submit" value="create">Crear sala</button>
+                        <div id="online-options" class="match-fields">
+                            <div class="divider" aria-hidden="true"></div>
+                            <label for="code">Código de sala</label>
+                            <input id="code" name="code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="Ej. A1B2C3D4">
+                            <div class="actions">
+                                <button class="secondary" type="submit" value="join">Unirme</button>
+                                <button class="secondary" type="submit" value="watch">Ver sala</button>
+                            </div>
                         </div>
                     </form>
                 </section>

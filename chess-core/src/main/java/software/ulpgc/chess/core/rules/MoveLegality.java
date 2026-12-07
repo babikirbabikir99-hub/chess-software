@@ -7,19 +7,32 @@ import software.ulpgc.chess.core.model.board.Color;
 import software.ulpgc.chess.core.model.board.Piece;
 import software.ulpgc.chess.core.model.board.Square;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
 final class MoveLegality {
     private MoveLegality() {}
 
+    private static final List<Square> SQUARES = IntStream.range(0, 64)
+            .mapToObj(index -> Square.of(index % 8, index / 8)).toList();
+
     static boolean hasLegalMove(Position position) {
-        for (var entry : position.board().pieces().entrySet()) {
-            if (entry.getValue().color() != position.turn()) continue;
-            for (int file = 0; file < 8; file++) {
-                for (int rank = 0; rank < 8; rank++) {
-                    if (isLegal(position, new Move(entry.getKey(), Square.of(file, rank)))) return true;
-                }
-            }
-        }
-        return false;
+        return legalMoves(position).findAny().isPresent();
+    }
+
+    static Stream<Move> legalMoves(Position position) {
+        return position.board().pieces().entrySet().stream()
+                .filter(entry -> entry.getValue().color() == position.turn())
+                .flatMap(entry -> SQUARES.stream().flatMap(to -> {
+                    Square from = entry.getKey();
+                    if (entry.getValue().isPawn() && to.isLastRank()) {
+                        return Arrays.stream(Move.Promotion.values()).map(promotion -> new Move(from, to, promotion));
+                    }
+                    return Stream.of(new Move(from, to));
+                }))
+                .filter(move -> isLegal(position, move));
     }
 
     static boolean isLegal(Position position, Move move) {

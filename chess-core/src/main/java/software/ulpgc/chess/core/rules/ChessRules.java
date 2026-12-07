@@ -4,6 +4,7 @@ import software.ulpgc.chess.core.model.GameStatus;
 import software.ulpgc.chess.core.model.Move;
 import software.ulpgc.chess.core.model.Position;
 
+import java.util.List;
 import java.util.stream.Stream;
 
 public final class ChessRules {
@@ -16,6 +17,10 @@ public final class ChessRules {
             throw new IllegalArgumentException("Movimiento ilegal para esa pieza o para su rey.");
         }
         return PositionTransition.apply(position, move);
+    }
+
+    public List<Move> legalMoves(Position position) {
+        return MoveLegality.legalMoves(position).toList();
     }
 
     /** Reconstruye una jugada que ya se validó cuando se guardó. */

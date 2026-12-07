@@ -1,4 +1,7 @@
 import { colorOf, squareAt } from "../../domain/board.js";
+import { formatTime, isRunning, remainingTime } from "../../domain/match-clock.js";
+
+const difficulties = { FACIL: "Fácil", MEDIA: "Media", DIFICIL: "Difícil" };
 
 const pieces = {
     k: ["♚", "rey"], q: ["♛", "dama"], r: ["♜", "torre"],
@@ -22,6 +25,10 @@ function gameStatus(room, color) {
     if (room.status === "CHECKMATE") {
         return "Jaque mate. Ganan las " + team(room.turn === "White" ? "Black" : "White").toLowerCase() + ".";
     }
+    if (room.status === "TIMEOUT") {
+        return "Tiempo agotado. Ganan las " + team(room.turn === "White" ? "Black" : "White").toLowerCase() + ".";
+    }
+    if (room.status === "DRAW_TIMEOUT") return "Tablas por tiempo agotado: el rival solo tiene su rey.";
     if (room.status === "STALEMATE") return "Tablas por ahogado.";
     if (room.status === "DRAW_MATERIAL") return "Tablas por material insuficiente.";
     if (room.status === "DRAW_REPETITION") return "Tablas por repetición quíntuple.";
@@ -36,6 +43,7 @@ export class DomView {
     #movesKey;
     #notice = "";
     #lastRoom;
+    #computerMode = false;
 
     constructor() {
         this.nodes = Object.fromEntries([...document.querySelectorAll("[id]")].map(node => [node.id, node]));
@@ -44,15 +52,20 @@ export class DomView {
     bind(app) {
         this.#app = app;
         const { nodes } = this;
+        nodes["computer-mode"].addEventListener("click", () => this.#setMode(!this.#computerMode));
         nodes["room-form"].addEventListener("submit", event => {
             event.preventDefault();
             this.#notice = "";
-            app.open(event.submitter?.value ?? "create", nodes.code.value.trim().toUpperCase(), nodes.name.value);
+            const action = event.submitter?.value || "create";
+            const difficulty = this.#computerMode ? nodes.difficulty.value : undefined;
+            const name = difficulty ? nodes.name.value.trim() || "Jugador" : nodes.name.value;
+            app.open(action, nodes.code.value.trim().toUpperCase(), name,
+                { minutes: Number(nodes.minutes.value), difficulty });
         });
         nodes.copy.addEventListener("click", async () => {
             try {
                 await navigator.clipboard.writeText(location.href);
-                this.#notice = "Enlace copiado. Compártelo con tu rival.";
+                this.#notice = "Enlace copiado.";
             } catch {
                 this.#notice = "Comparte el código " + app.state.room.code + " o copia el enlace del navegador.";
             }
@@ -66,6 +79,17 @@ export class DomView {
         dialog.addEventListener("close", () => app.promote(dialog.returnValue));
     }
 
+    #setMode(computer) {
+        this.#computerMode = computer;
+        const { nodes } = this;
+        nodes["computer-mode"].textContent = computer ? "Volver a salas" : "Jugar contra la máquina";
+        nodes["computer-mode"].setAttribute("aria-expanded", String(computer));
+        nodes["match-heading"].textContent = computer ? "Partida contra la máquina" : "Salas";
+        nodes["opponent-options"].hidden = !computer;
+        nodes["online-options"].hidden = computer;
+        nodes["new-match"].textContent = computer ? "Empezar partida" : "Crear sala";
+    }
+
     render(state) {
         const { nodes } = this;
         const { room, online, busy, error } = state;
@@ -74,12 +98,15 @@ export class DomView {
         nodes.connection.textContent = online ? (room ? "Sala conectada" : "Tablero local") : "Sin conexión";
         nodes.connection.classList.toggle("offline", !online);
         nodes.copy.hidden = !room;
+        nodes["opponent-note"].hidden = !room?.difficulty;
+        nodes["opponent-note"].textContent = room?.difficulty ? "Rival: máquina · " + difficulties[room.difficulty] : "";
         nodes.error.hidden = !error;
         nodes.error.textContent = error;
         nodes.notice.hidden = !this.#notice;
         nodes.notice.textContent = this.#notice;
         for (const button of nodes["room-form"].querySelectorAll("button")) button.disabled = busy;
         if (room && room.code !== this.#lastRoom) {
+            this.#setMode(Boolean(room.difficulty));
             nodes.code.value = room.code;
             const url = new URL(location.href);
             url.searchParams.set("sala", room.code);
@@ -89,6 +116,7 @@ export class DomView {
         const flipped = state.color === "Black";
         this.#player(nodes["top-player"], flipped ? "White" : "Black", state);
         this.#player(nodes["bottom-player"], flipped ? "Black" : "White", state);
+        this.renderClocks(state);
         this.#board(state, flipped);
         this.#history(state);
         const dialog = nodes["promotion-dialog"];
@@ -104,12 +132,29 @@ export class DomView {
         const name = color === "White" ? state.room?.white : state.room?.black;
         const yours = color === state.color;
         const turn = !state.replaying && state.room?.turn === color
-            && ["PLAYING", "CHECK"].includes(state.room.status);
+            && isRunning(state.room.status);
         node.classList.toggle("turn", turn);
         const identity = yours ? "Tú · " + team(color) : team(color);
         const details = turn ? identity + " · Turno" : identity;
+        const clock = element("span", "player-clock");
+        clock.dataset.color = color;
+        clock.setAttribute("role", "timer");
+        clock.setAttribute("aria-label", "Reloj de " + team(color).toLowerCase());
         node.replaceChildren(element("span", "disc " + color),
-            element("span", "player-name", name || "Sin jugador"), element("span", "player-detail", details));
+            element("span", "player-name", name || "Sin jugador"), element("span", "player-detail", details), clock);
+    }
+
+    renderClocks(state) {
+        const now = performance.now();
+        for (const clock of document.querySelectorAll(".player-clock")) {
+            const remaining = remainingTime(state.room, clock.dataset.color, now);
+            clock.hidden = remaining === null;
+            if (remaining === null) continue;
+            const formatted = formatTime(remaining);
+            if (clock.textContent !== formatted) clock.textContent = formatted;
+            clock.classList.toggle("running", clock.dataset.color === state.room.turn && isRunning(state.room.status));
+            clock.classList.toggle("low", remaining <= 10_000);
+        }
     }
 
     #board(state, flipped) {

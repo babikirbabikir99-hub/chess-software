@@ -1,9 +1,11 @@
 package software.ulpgc.chess.backend.adapter.out.persistence;
 
 import software.ulpgc.chess.backend.application.port.out.RoomStore;
+import software.ulpgc.chess.backend.domain.GameClock;
 import software.ulpgc.chess.backend.domain.Player;
 import software.ulpgc.chess.backend.domain.Room;
 import software.ulpgc.chess.core.history.PlayedMove;
+import software.ulpgc.chess.core.model.Difficulty;
 import software.ulpgc.chess.core.model.Move;
 import software.ulpgc.chess.core.model.Position;
 import software.ulpgc.chess.core.rules.ChessRules;
@@ -58,6 +60,16 @@ public final class SqliteRoomStore implements RoomStore {
                     )
                     """);
             sql.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS room_options (
+                        room_code TEXT PRIMARY KEY NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
+                        difficulty TEXT CHECK (difficulty IN ('FACIL', 'MEDIA', 'DIFICIL')),
+                        white_ms INTEGER CHECK (white_ms >= 0),
+                        black_ms INTEGER CHECK (black_ms >= 0),
+                        active_since TEXT,
+                        CHECK ((white_ms IS NULL) = (black_ms IS NULL))
+                    )
+                    """);
+            sql.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS moves (
                         room_code TEXT NOT NULL REFERENCES rooms(code) ON DELETE CASCADE,
                         ply INTEGER NOT NULL CHECK (ply > 0),
@@ -91,6 +103,7 @@ public final class SqliteRoomStore implements RoomStore {
             connection.setAutoCommit(false);
             try {
                 saveRoom(connection, room);
+                saveOptions(connection, room);
                 saveHistory(connection, room);
                 connection.commit();
             } catch (SQLException error) {
@@ -107,12 +120,23 @@ public final class SqliteRoomStore implements RoomStore {
     }
 
     private Optional<Room> readRoom(Connection connection, String code) throws SQLException {
-        try (var query = connection.prepareStatement("SELECT * FROM rooms WHERE code = ?")) {
+        try (var query = connection.prepareStatement("""
+                SELECT rooms.*, difficulty, white_ms, black_ms, active_since
+                FROM rooms LEFT JOIN room_options ON rooms.code = room_options.room_code
+                WHERE code = ?
+                """)) {
             query.setString(1, code);
             try (var row = query.executeQuery()) {
                 if (!row.next()) return Optional.empty();
+                String difficulty = row.getString("difficulty");
+                long whiteMillis = row.getLong("white_ms");
+                boolean timed = !row.wasNull();
+                String activeSince = row.getString("active_since");
+                GameClock clock = !timed ? null : new GameClock(whiteMillis, row.getLong("black_ms"),
+                        activeSince == null ? null : Instant.parse(activeSince));
                 return Optional.of(new Room(code, player(row, "white"), player(row, "black"),
-                        Instant.parse(row.getString("created_at")), readHistory(connection, code)));
+                        Instant.parse(row.getString("created_at")), readHistory(connection, code),
+                        difficulty == null ? null : Difficulty.valueOf(difficulty), clock));
             }
         }
     }
@@ -152,6 +176,26 @@ public final class SqliteRoomStore implements RoomStore {
             command.setString(2, room.createdAt().toString());
             setPlayer(command, 3, room.white());
             setPlayer(command, 5, room.black());
+            command.executeUpdate();
+        }
+    }
+
+    private void saveOptions(Connection connection, Room room) throws SQLException {
+        GameClock clock = room.clock();
+        if (room.difficulty() == null && clock == null) return;
+        try (var command = connection.prepareStatement("""
+                INSERT INTO room_options (room_code, difficulty, white_ms, black_ms, active_since)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(room_code) DO UPDATE SET
+                    white_ms = excluded.white_ms,
+                    black_ms = excluded.black_ms,
+                    active_since = excluded.active_since
+                """)) {
+            command.setString(1, room.code());
+            command.setString(2, room.difficulty() == null ? null : room.difficulty().name());
+            command.setObject(3, clock == null ? null : clock.whiteMillis());
+            command.setObject(4, clock == null ? null : clock.blackMillis());
+            command.setString(5, clock == null || clock.activeSince() == null ? null : clock.activeSince().toString());
             command.executeUpdate();
         }
     }

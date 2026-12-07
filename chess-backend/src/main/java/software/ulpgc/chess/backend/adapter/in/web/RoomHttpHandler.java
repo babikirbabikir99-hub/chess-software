@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import software.ulpgc.chess.backend.application.service.RoomException;
 import software.ulpgc.chess.backend.application.port.in.ChessRooms;
+import software.ulpgc.chess.core.model.Difficulty;
 import software.ulpgc.chess.core.model.Move;
 
 import java.io.IOException;
@@ -65,7 +66,9 @@ public final class RoomHttpHandler implements HttpHandler {
         String method = exchange.getRequestMethod();
         if (path.equals(ROOT)) {
             if (!method.equals("POST")) { wrongMethod(exchange, "POST"); return; }
-            send(exchange, 201, RoomTextResponse.encode(rooms.create(form(exchange).get("name"))));
+            var body = form(exchange);
+            send(exchange, 201, RoomTextResponse.encode(rooms.create(body.get("name"),
+                    difficulty(body.get("difficulty")), minutes(body.get("minutes")))));
             return;
         }
         if (!path.startsWith(ROOT + "/")) {
@@ -108,6 +111,24 @@ public final class RoomHttpHandler implements HttpHandler {
             if (fields.putIfAbsent(key, value) != null) throw new IllegalArgumentException("Campo duplicado.");
         }
         return fields;
+    }
+
+    private Difficulty difficulty(String value) {
+        if (value == null) return null;
+        try {
+            return Difficulty.valueOf(value);
+        } catch (IllegalArgumentException error) {
+            throw new IllegalArgumentException("Elige una dificultad válida.");
+        }
+    }
+
+    private int minutes(String value) {
+        if (value == null) return 0;
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException error) {
+            throw new IllegalArgumentException("Elige 1, 3, 5, 10 minutos o sin reloj.");
+        }
     }
 
     private int ply(Map<String, String> body) {

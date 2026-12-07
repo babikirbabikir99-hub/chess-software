@@ -56,6 +56,14 @@ Para permitir dos equipos en la misma red local, configura los dos hosts como `0
 
 La aportación del proyecto es la reproducción interactiva de las partidas. Los jugadores pueden revisar una posición anterior sin cambiar el tablero compartido.
 
+## Jugar contra la máquina, reloj y tema
+
+Pulsa **Jugar contra la máquina** y elige una dificultad. **Fácil** elige una jugada legal al azar. **Media** compara las posiciones tras una jugada y prioriza material y centro. **Difícil** anticipa hasta tres medias jugadas mediante búsqueda con poda alfa-beta. Los tres niveles usan las mismas reglas que las salas entre personas.
+
+Antes de crear cualquier partida elige **Sin reloj**, **1 min**, **3 min**, **5 min** o **10 min** por jugador. El reloj comienza cuando hay dos jugadores. Corre solo para el bando en turno, incluso si cierras el navegador o consultas el historial. Al agotarse, ese bando pierde. La aplicación declara tablas si su rival solo conserva el rey. Los tiempos se guardan en SQLite y el servidor decide el resultado.
+
+El interruptor **Modo oscuro** cambia entre tema oscuro y claro. El navegador conserva el valor booleano `chess-studio-dark` como `true` o `false` en su almacenamiento local.
+
 ## Estructura y dependencias
 
 ```text
@@ -97,7 +105,7 @@ Consola → GameService ← LocalGameService → reglas del core
 
 ## Base de datos e historial
 
-El servidor abre **`data/chess.db`** y crea las tablas si faltan. La tabla `rooms` guarda el código, la fecha y los jugadores con sus UUID de sesión. La tabla `moves` guarda las jugadas ordenadas por sala y número, con origen, destino, fecha y promoción. La lectura reconstruye cada posición para que se pueda reproducir la partida.
+El servidor abre **`data/chess.db`** y crea las tablas si faltan. La tabla `rooms` guarda el código, la fecha y los jugadores con sus UUID de sesión. La tabla `moves` guarda las jugadas ordenadas por sala y número, con origen, destino, fecha y promoción. `room_options` guarda la dificultad y el reloj cuando se activan. Las partidas anteriores conservan su modalidad sin reloj. La lectura reconstruye cada posición para que se pueda reproducir la partida.
 
 Cada actualización de sala y jugadas se guarda en una transacción. Si una escritura falla, SQLite revierte el cambio completo. Usa una instancia de backend por archivo de base de datos. Los archivos de datos están excluidos por Git.
 
@@ -107,7 +115,7 @@ Si el directorio contiene partidas antiguas `CODIGO.txt`, el arranque las import
 
 | Método y ruta | Entrada | Respuesta de éxito |
 | --- | --- | --- |
-| `POST /api/rooms` | `name`, alias de hasta 30 caracteres | `201`, asiento de blancas y sala |
+| `POST /api/rooms` | `name` (hasta 30 caracteres), `minutes` opcional (0, 1, 3, 5 o 10), `difficulty` opcional (`FACIL`, `MEDIA` o `DIFICIL`) | `201`, asiento de blancas y sala |
 | `POST /api/rooms/{code}/join` | `name` | `200`, asiento de negras y sala |
 | `GET /api/rooms/{code}` | Código de sala | `200`, estado e historial |
 | `POST /api/rooms/{code}/moves` | `Authorization: Bearer <UUID>`, más `from`, `to`, `ply` y `promotion` opcional | `200`, estado e historial actualizados |
@@ -116,12 +124,14 @@ Los POST envían `application/x-www-form-urlencoded`. Las respuestas son `text/p
 
 ```text
 SESSION    <uuid>       <White o Black>
-ROOM       <código>     <fecha>       <estado>    <turno>      <blancas>   <negras o vacío>
+ROOM       <código>     <fecha>       <estado>    <turno>      <blancas>   <negras o vacío>   <dificultad>   <ms blancas>   <ms negras>
 INITIAL    <64 símbolos de la posición inicial>
 MOVE       <origen>     <destino>     <fecha>     <tablero>    <promoción o vacío>
 ```
 
 El historial enumera el tablero de `a8` a `h1`, con un carácter por casilla. Las piezas blancas se representan en mayúsculas y las negras en minúsculas. `ply` indica el total de jugadas que ya conoce el navegador. Si cambió, el servidor rechaza la petición. La promoción admite `Q`, `R`, `B` y `N`. El valor predeterminado es dama.
+
+Los tres campos adicionales de `ROOM` se dejan vacíos si se crea una sala sin reloj y sin máquina. Tras un movimiento humano contra la máquina, la respuesta incluye también la jugada del rival, salvo si terminó la partida. `TIMEOUT` indica que perdió el bando en turno y `DRAW_TIMEOUT` que hay tablas por tiempo.
 
 Los errores devuelven un mensaje legible. `400` cubre datos o jugadas inválidas, `403` una sesión inválida, `404` una sala inexistente, `405` un método incorrecto y `409` los conflictos de sala. `500` indica un fallo de almacenamiento. El frontend consulta la sala cada 1,5 segundos e indica si pierde conexión.
 
@@ -133,7 +143,7 @@ Quedan fuera las reclamaciones de tablas por triple repetición o 50 jugadas, de
 
 ## Verificación y capturas
 
-`mvn clean verify` ejecuta las pruebas JUnit de reglas, consola, lectura FEN, persistencia, importación idempotente y reversión de transacciones.
+`mvn clean verify` ejecuta las pruebas JUnit de reglas, consola, lectura FEN, persistencia, importación idempotente y reversión de transacciones, legalidad de la máquina y agotamiento del reloj tras reiniciar.
 
 1. Abre el tablero en dos sesiones de navegador. Crea una sala en una y únete con su código en la otra.
 2. Juega `d2 → d4`, `d7 → d5` y `c1 → f4`. Las tres jugadas deben aparecer en ambos historiales. Puedes seleccionar la segunda y volver a **En directo**.
