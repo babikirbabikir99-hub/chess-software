@@ -1,6 +1,6 @@
 # Ajedrez Studio
 
-Proyecto de Ingeniería de Software II. Dos personas entran en una sala de ajedrez con un código compartido, juegan desde el navegador y pueden reproducir el historial. El backend valida las jugadas y las guarda en SQLite.
+Proyecto de Ingeniería de Software II. Dos personas entran en una sala de ajedrez con un código compartido, juegan desde el navegador y pueden reproducir el historial. El backend valida las jugadas y las guarda en SQLite. 
 
 ## Ejecutar en IntelliJ IDEA
 
